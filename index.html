@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1f3a52">
+<title>Stoc depozit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: o singura coloana de telefon, bara de taburi jos, ecran de scanare sus, foaie de cantitate care urca peste */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --ink:#17202a; --muted:#5b6673; --line:#d5dbe2;
+  --accent:#e8a317; --accent-ink:#1d1606; --steel:#1f3a52; --steel-ink:#ffffff;
+  --ok:#1d7a46; --warn:#b4540b; --bad:#b3261e; --view:#0f1720;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f151b; --panel:#18212a; --ink:#e7ecf1; --muted:#97a3b0; --line:#2b3743;
+  --accent:#f0b43a; --accent-ink:#1d1606; --steel:#2c5274; --steel-ink:#ffffff;
+  --ok:#4cc483; --warn:#f08a3c; --bad:#f2716a; --view:#05080b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f151b; --panel:#18212a; --ink:#e7ecf1; --muted:#97a3b0; --line:#2b3743;
+  --accent:#f0b43a; --accent-ink:#1d1606; --steel:#2c5274; --steel-ink:#ffffff;
+  --ok:#4cc483; --warn:#f08a3c; --bad:#f2716a; --view:#05080b; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:16px;line-height:1.45}
+.app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:12px calc(84px + env(safe-area-inset-bottom,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:4px 12px}
+header h1{font-size:1.15rem;margin:0;letter-spacing:.01em;text-wrap:balance}
+.beta{font:600 .7rem/1 var(--f-ui);letter-spacing:.08em;text-transform:uppercase;background:var(--accent);color:var(--accent-ink);padding:5px 8px;border-radius:4px}
+.count{color:var(--muted);font-size:.85rem}
+.view{display:flex;flex-direction:column;gap:14px}
+.viewfinder{position:relative;background:var(--view);border-radius:10px;overflow:hidden;aspect-ratio:4/3;max-width:100%;display:grid;place-items:center}
+.viewfinder video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.reticle{position:absolute;left:10%;right:10%;top:34%;bottom:34%;border:2px solid var(--accent);border-radius:6px;pointer-events:none}
+.reticle::after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:var(--bad);opacity:.85;animation:sweep 1.6s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:translateY(-18px)}to{transform:translateY(18px)}}
+@media (prefers-reduced-motion:reduce){.reticle::after{animation:none}}
+.vf-msg{position:relative;color:#dfe6ee;text-align:center;padding:18px;font-size:.92rem;max-width:34ch}
+.vf-msg strong{display:block;color:#fff;font-size:1rem;margin-bottom:4px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 1rem/1 var(--f-ui);padding:14px 16px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px}
+.btn:focus-visible,input:focus-visible,.row:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-size:1.1rem;min-height:58px}
+.btn-steel{background:var(--steel);border-color:var(--steel);color:var(--steel-ink)}
+.btn-danger{color:var(--bad);border-color:var(--bad);background:transparent}
+.btn-ghost{background:transparent}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.label{font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:6px}
+input[type=text],input[type=search],input[type=number],input[inputmode]{width:100%;font:500 1rem var(--f-ui);padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:48px}
+.mono{font-family:var(--f-num);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.manual{display:flex;gap:8px}.manual input{flex:1;min-width:0}
+.note{font-size:.85rem;color:var(--muted);margin:0}
+.note.warn{color:var(--warn)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.recent{display:flex;flex-direction:column;gap:0}
+/* foaie cantitate */
+.scrim{position:fixed;inset:0;background:rgba(5,10,15,.55);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--panel);border-radius:14px 14px 0 0;border-top:1px solid var(--line);
+  padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  max-height:92%;overflow:auto}
+.sheet-in{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.ean-big{font:600 1.45rem/1.1 var(--f-num);letter-spacing:.06em;word-break:break-all}
+.stock{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.stock .n{font:600 2rem/1 var(--f-num)}
+.pill{font-size:.75rem;font-weight:600;padding:4px 8px;border-radius:999px;border:1px solid currentColor}
+.pill.new{color:var(--ok)}.pill.exists{color:var(--steel)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pill.exists{color:#8fb7dc}}
+:root[data-theme="dark"] .pill.exists{color:#8fb7dc}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{appearance:none;border:0;background:transparent;color:var(--ink);font:600 .95rem var(--f-ui);padding:12px 8px;cursor:pointer;min-height:46px}
+.seg button[aria-pressed=true]{background:var(--steel);color:var(--steel-ink)}
+.qty{display:grid;grid-template-columns:56px 1fr 56px;gap:8px}
+.qty input{text-align:center;font:600 1.6rem var(--f-num);min-height:58px}
+.qty .btn{font-size:1.5rem;min-height:58px;padding:0}
+.result{font-size:.9rem;color:var(--muted)}
+.result b{color:var(--ink);font-family:var(--f-num)}
+/* lista */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.toolbar .btn{flex:1 1 auto}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer;background:transparent;width:100%;text-align:left;color:inherit;font:inherit;border-left:0;border-right:0;border-bottom:0}
+.row:first-child{border-top:0}
+.row .nm{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.row .nm.empty{color:var(--muted);font-weight:500;font-style:italic}
+.row .q{grid-row:span 2;align-self:center;font:600 1.35rem var(--f-num);text-align:right}
+.row .meta{font-size:.8rem;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.row .demo{font-size:.65rem;font-weight:700;letter-spacing:.06em;color:var(--warn);margin-left:6px}
+.empty-state{padding:26px 16px;text-align:center;color:var(--muted)}
+textarea{width:100%;min-height:140px;font:500 .8rem var(--f-num);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--bg);border:1px solid var(--bad);border-radius:8px;padding:10px}
+.confirm span{flex:1 1 160px;font-size:.9rem}
+/* taburi */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--panel);border-top:1px solid var(--line);
+  padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+nav.tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font:600 .85rem var(--f-ui);padding:10px 4px;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav.tabs button[aria-current=page]{color:var(--ink);background:var(--bg)}
+nav.tabs svg{width:22px;height:22px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ok);color:#fff;font-weight:600;padding:12px 18px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100% - 32px)}
+.toast.err{background:var(--bad)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.9rem}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+h2{font-size:1rem;margin:0}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:600;color:var(--muted);margin-top:2px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.sync.ok i{background:var(--ok)}.sync.pend i{background:var(--warn)}.sync.err i{background:var(--bad)}
+.sync.err{color:var(--bad)}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1 id="hdrTitle">Stoc depozit</h1>
+      <div class="count" id="hdrCount">0 produse</div>
+      <div class="sync" id="syncPill"><i></i><span id="syncTxt">Doar pe acest telefon</span></div>
+    </div>
+    <button class="btn btn-ghost" id="btnSync" type="button" style="min-height:40px;padding:8px 12px;font-size:.85rem" hidden>Actualizeaza</button>
+  </header>
+
+  <!-- SCANARE -->
+  <section class="view" id="vScan">
+    <div class="viewfinder" id="vf">
+      <video id="video" playsinline muted hidden></video>
+      <div class="reticle" id="reticle" hidden></div>
+      <div class="vf-msg" id="vfMsg"><strong>Gata de scanare</strong>Apasa Scaneaza si tine codul de bare in dreptunghi.</div>
+    </div>
+    <button class="btn btn-primary" id="btnScan" type="button">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
+      <span id="btnScanTxt">Scaneaza</span>
+    </button>
+    <div class="grid2">
+      <label class="btn btn-steel" for="photoIn">Fotografiaza codul</label>
+      <button class="btn" id="btnDemo" type="button">Scanare demo</button>
+    </div>
+    <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+    <form class="field" id="manualForm" autocomplete="off">
+      <label class="label" for="manualEan">Sau introdu EAN manual</label>
+      <div class="manual">
+        <input id="manualEan" class="mono" inputmode="numeric" pattern="[0-9]*" placeholder="ex. 3474636977369" maxlength="14">
+        <button class="btn btn-steel" type="submit">OK</button>
+      </div>
+    </form>
+    <p class="note" id="scanNote"></p>
+    <div class="card" id="recentCard" hidden>
+      <span class="label">Ultimele salvari</span>
+      <div class="recent list" id="recent"></div>
+    </div>
+  </section>
+
+  <!-- LISTA -->
+  <section class="view" id="vList" hidden>
+    <input type="search" id="search" placeholder="Cauta dupa EAN, nume sau locatie" aria-label="Cauta">
+    <div class="toolbar">
+      <button class="btn btn-steel" id="btnCsv" type="button">Export CSV</button>
+      <button class="btn" id="btnCopy" type="button">Copiaza CSV</button>
+    </div>
+    <textarea id="csvBox" readonly hidden aria-label="Continut CSV"></textarea>
+    <div class="list" id="list"></div>
+    <p class="note" id="listNote"></p>
+  </section>
+
+  <!-- SETARI -->
+  <section class="view" id="vSet" hidden>
+    <div class="card">
+      <h2>Legatura cu Google Sheet</h2>
+      <p class="note" id="cfgNote">Fara legatura, datele raman doar pe acest telefon.</p>
+      <form class="field" id="cfgForm" autocomplete="off" style="gap:10px">
+        <div class="field"><label class="label" for="cfgUrl">Adresa aplicatiei Apps Script</label><input type="text" id="cfgUrl" class="mono" placeholder="https://script.google.com/macros/s/.../exec" spellcheck="false"></div>
+        <div class="grid2">
+          <div class="field"><label class="label" for="cfgCod">Cod acces</label><input type="text" id="cfgCod" class="mono" spellcheck="false"></div>
+          <div class="field"><label class="label" for="cfgDep">Depozit (oras)</label><input type="text" id="cfgDep" placeholder="ex. Iasi"></div>
+          <div class="field"><label class="label" for="cfgDev">Nume telefon</label><input type="text" id="cfgDev" placeholder="ex. Depozit 1"></div>
+        </div>
+        <button class="btn btn-steel" type="submit">Salveaza si testeaza</button>
+      </form>
+      <dl class="kv">
+        <dt>Produse</dt><dd class="mono" id="stItems">0</dd>
+        <dt>Bucati total</dt><dd class="mono" id="stUnits">0</dd>
+        <dt>Miscari</dt><dd class="mono" id="stLog">0</dd>
+        <dt>Camera</dt><dd id="stCam">neverificat</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h2>Date demo</h2>
+      <p class="note">Adauga 6 produse de proba, marcate DEMO, doar pe acest telefon. Nu se trimit in Sheet.</p>
+      <button class="btn" id="btnLoadDemo" type="button">Incarca date demo</button>
+      <button class="btn btn-ghost" id="btnClearDemo" type="button">Sterge doar datele demo</button>
+    </div>
+    <div class="card">
+      <h2>Istoric miscari</h2>
+      <p class="note">Fiecare salvare de pe acest telefon, ca rand separat. Cu legatura activa, istoricul complet e in foaia Istoric din Sheet.</p>
+      <button class="btn" id="btnLogCsv" type="button">Export istoric CSV</button>
+    </div>
+    <div class="card">
+      <h2>Sterge tot</h2>
+      <button class="btn btn-danger" id="btnWipe" type="button">Sterge toate datele</button>
+      <div class="confirm" id="wipeConfirm" hidden>
+        <span>Sigur? Se sterg datele de pe acest telefon. Sheet-ul ramane neatins.</span>
+        <button class="btn btn-danger" id="wipeYes" type="button">Da, sterge</button>
+        <button class="btn" id="wipeNo" type="button">Renunta</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- FOAIE CANTITATE -->
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shEan" hidden>
+  <form class="sheet-in" id="qtyForm" autocomplete="off">
+    <div>
+      <span class="label">EAN</span>
+      <div class="ean-big" id="shEan"></div>
+      <p class="note warn" id="shWarn" hidden></p>
+    </div>
+    <div class="stock">
+      <span class="pill" id="shPill"></span>
+      <span class="note" id="shCurLbl">In stoc acum:</span>
+      <span class="n" id="shCur">0</span>
+    </div>
+    <div class="seg" id="shSeg" role="group" aria-label="Tip salvare">
+      <button type="button" data-mode="add" aria-pressed="true">Adauga la stoc</button>
+      <button type="button" data-mode="set" aria-pressed="false">Corecteaza total</button>
+    </div>
+    <div class="field">
+      <label class="label" for="shQty" id="shQtyLbl">Cantitate de adaugat</label>
+      <div class="qty">
+        <button class="btn" type="button" id="qMinus" aria-label="Scade 1">−</button>
+        <input id="shQty" type="number" inputmode="numeric" min="0" step="1" required>
+        <button class="btn" type="button" id="qPlus" aria-label="Adauga 1">+</button>
+      </div>
+      <div class="result" id="shResult"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label class="label" for="shName">Nume (optional)</label><input type="text" id="shName" placeholder="ex. Matrix SoColor 7N"></div>
+      <div class="field"><label class="label" for="shLoc">Locatie (optional)</label><input type="text" id="shLoc" placeholder="ex. R3-P2"></div>
+    </div>
+    <button class="btn btn-primary" type="submit">Salveaza</button>
+    <div class="grid2">
+      <button class="btn" type="button" id="shCancel">Renunta</button>
+      <button class="btn btn-danger" type="button" id="shDelete" hidden>Sterge produsul</button>
+    </div>
+    <div class="confirm" id="delConfirm" hidden>
+      <span>Stergi produsul din lista?</span>
+      <button class="btn btn-danger" id="delYes" type="button">Da</button>
+      <button class="btn" id="delNo" type="button">Nu</button>
+    </div>
+  </form>
+</div>
+
+<nav class="tabs" aria-label="Sectiuni">
+  <div class="in">
+    <button type="button" data-tab="vScan" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>Scanare</button>
+    <button type="button" data-tab="vList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Lista</button>
+    <button type="button" data-tab="vSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Setari</button>
+  </div>
+</nav>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js" defer></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const KEY="stocDepozit.v1";
+/* Structura datelor (gata de mutat intr-un Google Sheet):
+   items: { [ean]: {ean, nume, cantitate, locatie, creat, actualizat, demo} }
+   log:   [ {data, ean, nume, tip:"adaugare"|"corectie"|"stergere", delta, cantitate_dupa, locatie} ] */
+let db={items:{},log:[]};
+function load(){try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.items)db={items:p.items,log:p.log||[]};}}catch(e){}}
+/* ---------- legatura Google Sheet ----------
+   cfg: {url, cod, telefon}; queue: actiuni netrimise [{id,data,ean,tip,cantitate,nume,locatie}] */
+const CFG="stocDepozit.cfg",QK="stocDepozit.queue";
+let cfg={url:"",cod:"",telefon:""},queue=[],syncState="local",syncing=false;
+try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(CFG)||"{}"))}catch(e){}
+try{queue=JSON.parse(localStorage.getItem(QK)||"[]")}catch(e){}
+(function(){try{const u=new URLSearchParams(location.search);if(u.get("s")&&u.get("c")){
+  cfg.url="https://script.google.com/macros/s/"+u.get("s").replace(/[^\w-]/g,"")+"/exec";cfg.cod=u.get("c");if(u.get("d"))cfg.depozit=u.get("d").slice(0,40);
+  localStorage.setItem(CFG,JSON.stringify(cfg));history.replaceState(null,"",location.pathname)}}catch(e){}})();
+const linked=()=>!!(cfg.url&&cfg.cod);
+function saveQueue(){try{localStorage.setItem(QK,JSON.stringify(queue))}catch(e){}}
+function uid(){return (window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))}
+function enqueue(a){if(!linked())return;a.id=uid();a.data=a.data||now();queue.push(a);saveQueue();flush()}
+function setSync(st,txt){syncState=st;const p=$("syncPill");p.className="sync "+(st==="ok"?"ok":st==="pend"?"pend":st==="err"?"err":"");$("syncTxt").textContent=txt;$("btnSync").hidden=!linked()}
+function syncLabel(){
+  if(!linked())return setSync("local","Doar pe acest telefon");
+  if(queue.length)return setSync(navigator.onLine===false?"err":"pend",queue.length+" in asteptare"+(navigator.onLine===false?" (fara internet)":""));
+  setSync("ok","Sincronizat cu Sheet")}
+function applyServer(list){
+  const keepDemo={};Object.values(db.items).forEach(i=>{if(i.demo)keepDemo[i.ean]=i});
+  const items={};(list||[]).forEach(p=>{items[p.ean]={ean:p.ean,nume:p.nume,cantitate:p.cantitate,locatie:p.locatie,creat:p.creat||now(),actualizat:p.actualizat||now(),demo:false}});
+  queue.forEach(a=>{const it=items[a.ean];if(a.tip==="stergere"){delete items[a.ean];return}
+    const cur=it?it.cantitate:0;items[a.ean]={ean:a.ean,nume:a.nume||(it&&it.nume)||"",locatie:a.locatie||(it&&it.locatie)||"",creat:it?it.creat:a.data,actualizat:a.data,cantitate:a.tip==="corectie"?a.cantitate:cur+a.cantitate,demo:false}});
+  Object.keys(keepDemo).forEach(k=>{if(!items[k])items[k]=keepDemo[k]});
+  db.items=items;persist();render()}
+async function call(body){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),25000);
+  try{
+    const r=body?await fetch(cfg.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body),signal:ctl.signal,redirect:"follow"})
+               :await fetch(cfg.url+"?cod="+encodeURIComponent(cfg.cod)+"&t="+Date.now(),{signal:ctl.signal,redirect:"follow"});
+    const j=await r.json();if(!j.ok)throw new Error(j.eroare||"eroare");return j
+  }finally{clearTimeout(t)}}
+async function flush(){
+  if(!linked()||syncing)return;syncing=true;syncLabel();
+  try{
+    let j;
+    if(queue.length){const batch=queue.slice(0,50);j=await call({cod:cfg.cod,telefon:cfg.telefon,actiuni:batch});
+      const done=new Set(j.confirmate||[]);queue=queue.filter(a=>!done.has(a.id));saveQueue()}
+    else j=await call(null);
+    applyServer(j.produse);syncing=false;
+    if(queue.length)return flush();
+    syncLabel();
+  }catch(e){syncing=false;
+    if(String(e.message)==="cod_gresit")setSync("err","Cod acces gresit");
+    else setSync("err",(queue.length?queue.length+" in asteptare, ":"")+"Sheet indisponibil")}
+}
+setInterval(()=>{if(linked()&&queue.length&&!syncing)flush()},20000);
+window.addEventListener("online",()=>flush());
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")flush()});
+
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast("Nu am putut salva in browser",true);return false}}
+load();
+
+const DEMO=[
+ ["3474636977369","Matrix SoColor Pre-Bonded 7N 90ml",14,"R1-P2"],
+ ["3474636977376","Matrix SoColor Pre-Bonded 8N 90ml",9,"R1-P2"],
+ ["3474630652866","Matrix Oxidant 20 vol 1000ml",22,"R2-P1"],
+ ["8710447328002","Keune Tinta Color 6.0 60ml",6,"R3-P4"],
+ ["4064666102856","Wella Koleston Perfect 7/0 60ml",11,"R3-P1"],
+ ["5900000000015","Folie aluminiu salon 100m",3,""]
+];
+
+/* ---------- utilitare ---------- */
+const now=()=>new Date().toISOString();
+function fmtDate(iso){try{const d=new Date(iso);return d.toLocaleDateString("ro-RO",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("ro-RO",{hour:"2-digit",minute:"2-digit"})}catch(e){return iso}}
+function cleanEan(s){return String(s||"").replace(/\D/g,"")}
+function eanValid(e){
+  if(![8,12,13,14].includes(e.length))return false;
+  const d=e.split("").map(Number),chk=d.pop();let s=0;
+  d.reverse().forEach((n,i)=>{s+=n*(i%2===0?3:1)});
+  return (10-(s%10))%10===chk;
+}
+let toastT;
+function toast(msg,err){const t=$("toast");t.textContent=msg;t.classList.toggle("err",!!err);t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();o.frequency.value=1650;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.09);setTimeout(()=>a.close(),300)}catch(e){} try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
+
+/* ---------- taburi ---------- */
+let curTab="vScan";
+function showTab(id){
+  curTab=id;
+  ["vScan","vList","vSet"].forEach(v=>$(v).hidden=v!==id);
+  document.querySelectorAll("nav.tabs button").forEach(b=>{if(b.dataset.tab===id)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  if(id!=="vScan")stopCamera();
+  render();
+}
+document.querySelectorAll("nav.tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+
+/* ---------- camera ---------- */
+let stream=null,scanning=false,zxReader=null,detector=null,rafId=0,camOk=null,resumeAfterSave=false;
+const FORMATS=["ean_13","ean_8","upc_a","upc_e","code_128"];
+function setVf(title,text){$("vfMsg").hidden=false;$("vfMsg").innerHTML="";const s=document.createElement("strong");s.textContent=title;$("vfMsg").append(s,document.createTextNode(text))}
+async function startCamera(){
+  if(scanning)return stopCamera();
+  $("scanNote").textContent="";
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){return camFail("Browserul nu ofera acces la camera aici.")}
+  setVf("Pornesc camera…","");
+  try{
+    let useNative=false;
+    if("BarcodeDetector" in window){try{const sup=await BarcodeDetector.getSupportedFormats();const f=FORMATS.filter(x=>sup.includes(x));if(f.length){detector=new BarcodeDetector({formats:f});useNative=true}}catch(e){}}
+    if(useNative){
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
+      const v=$("video");v.srcObject=stream;v.hidden=false;await v.play();
+      scanning=true;camUi();loopNative();
+    }else if(window.ZXing){
+      const hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
+      zxReader=new ZXing.BrowserMultiFormatReader(hints,300);
+      const v=$("video");v.hidden=false;
+      await zxReader.decodeFromConstraints({video:{facingMode:{ideal:"environment"}},audio:false},v,(res)=>{if(res&&scanning)onCode(res.getText())});
+      scanning=true;camUi();
+    }else{return camFail("Biblioteca de citire coduri nu s-a incarcat.")}
+    camOk=true;$("stCam").textContent="functioneaza";
+  }catch(e){
+    stopCamera();
+    camFail(e&&e.name==="NotAllowedError"?"Accesul la camera a fost refuzat.":"Camera nu a putut porni.");
+  }
+}
+function camFail(reason){
+  camOk=false;$("stCam").textContent="indisponibila";
+  setVf("Camera live nu merge aici",reason+" In previzualizare e normal. Foloseste Fotografiaza codul, EAN manual sau Scanare demo.");
+  $("scanNote").textContent="Pe telefon, Fotografiaza codul deschide camera foto si citeste codul din poza.";
+}
+function camUi(){$("vfMsg").hidden=true;$("reticle").hidden=false;$("btnScanTxt").textContent="Opreste camera"}
+function stopCamera(){
+  scanning=false;cancelAnimationFrame(rafId);
+  try{zxReader&&zxReader.reset()}catch(e){} zxReader=null;
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  const v=$("video");v.hidden=true;try{v.srcObject=null}catch(e){}
+  $("reticle").hidden=true;$("btnScanTxt").textContent="Scaneaza";
+  if(camOk!==false)setVf("Gata de scanare","Apasa Scaneaza si tine codul de bare in dreptunghi.");
+}
+let lastCode="",lastAt=0;
+async function loopNative(){
+  if(!scanning)return;
+  const v=$("video");
+  try{if(v.readyState>=2){const r=await detector.detect(v);if(r&&r.length&&scanning){onCode(r[0].rawValue);return}}}catch(e){}
+  rafId=requestAnimationFrame(()=>setTimeout(loopNative,120));
+}
+function onCode(raw){
+  const e=cleanEan(raw);if(!e)return;
+  const t=Date.now();if(e===lastCode&&t-lastAt<2500)return;lastCode=e;lastAt=t;
+  beep();resumeAfterSave=scanning;stopCamera();openSheet(e);
+}
+$("btnScan").addEventListener("click",startCamera);
+
+/* poza -> cod */
+$("photoIn").addEventListener("change",async ev=>{
+  const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(!f)return;
+  $("scanNote").textContent="Citesc codul din poza…";
+  const url=URL.createObjectURL(f);
+  try{
+    let code=null;
+    if("BarcodeDetector" in window){try{const bmp=await createImageBitmap(f);const r=await new BarcodeDetector({formats:FORMATS}).detect(bmp);if(r.length)code=r[0].rawValue}catch(e){}}
+    if(!code&&window.ZXing){
+      const img=new Image();img.src=url;await img.decode();
+      // micsoram pozele mari, ZXing merge mai sigur pe ~1200px
+      const s=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight));
+      const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      const hints=new Map();hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+      try{const r=await new ZXing.BrowserMultiFormatReader(hints).decodeFromImageUrl(c.toDataURL("image/jpeg",.92));code=r.getText()}catch(e){}
+    }
+    if(code){$("scanNote").textContent="";beep();openSheet(cleanEan(code))}
+    else $("scanNote").textContent="Nu am gasit un cod de bare in poza. Incearca mai aproape, cu codul drept si bine luminat, sau scrie EAN-ul manual.";
+  }finally{URL.revokeObjectURL(url)}
+});
+
+$("manualForm").addEventListener("submit",e=>{e.preventDefault();const v=cleanEan($("manualEan").value);if(v.length<6){$("scanNote").textContent="Scrie un EAN de 8 sau 13 cifre.";return}$("manualEan").value="";resumeAfterSave=false;openSheet(v)});
+$("btnDemo").addEventListener("click",()=>{const d=DEMO[Math.floor(Math.random()*DEMO.length)];resumeAfterSave=false;beep();openSheet(d[0],d[1])});
+
+/* ---------- foaie cantitate ---------- */
+let curEan=null,mode="add";
+function openSheet(ean,suggestName){
+  curEan=ean;const it=db.items[ean];
+  $("shEan").textContent=ean;
+  const valid=eanValid(ean);$("shWarn").hidden=valid;$("shWarn").textContent=valid?"":"Cifra de control nu se potriveste. Verifica codul daca l-ai scris de mana.";
+  $("shPill").textContent=it?"Exista in lista":"Produs nou";$("shPill").className="pill "+(it?"exists":"new");
+  $("shCur").textContent=it?it.cantitate:0;$("shCurLbl").hidden=!it;$("shCur").hidden=!it;
+  $("shName").value=it?it.nume||"":(suggestName||"");$("shLoc").value=it?it.locatie||"":"";
+  $("shDelete").hidden=!it;$("delConfirm").hidden=true;
+  setMode("add");
+  $("shQty").value=it?"":"1";
+  $("scrim").hidden=false;$("sheet").hidden=false;
+  setTimeout(()=>{$("shQty").focus();$("shQty").select&&$("shQty").select()},60);
+  updResult();
+}
+function closeSheet(){$("scrim").hidden=true;$("sheet").hidden=true;curEan=null}
+function setMode(m){mode=m;document.querySelectorAll("#shSeg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===m)));
+  $("shQtyLbl").textContent=m==="add"?"Cantitate de adaugat":"Cantitate totala corecta";
+  if(m==="set"&&curEan&&db.items[curEan]&&$("shQty").value==="")$("shQty").value=db.items[curEan].cantitate;
+  updResult()}
+document.querySelectorAll("#shSeg button").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
+function updResult(){
+  const cur=curEan&&db.items[curEan]?db.items[curEan].cantitate:0;const q=parseInt($("shQty").value,10);
+  const r=$("shResult");r.textContent="";
+  if(isNaN(q)){r.textContent="Scrie cantitatea.";return}
+  const after=mode==="add"?cur+q:q;
+  r.append("Dupa salvare: ");const b=document.createElement("b");b.textContent=after+" buc";r.append(b);
+  if(mode==="set"&&curEan&&db.items[curEan]){const d=after-cur;r.append(" ("+(d>=0?"+":"")+d+")")}
+}
+$("shQty").addEventListener("input",updResult);
+$("qPlus").addEventListener("click",()=>{$("shQty").value=(parseInt($("shQty").value,10)||0)+1;updResult()});
+$("qMinus").addEventListener("click",()=>{$("shQty").value=Math.max(0,(parseInt($("shQty").value,10)||0)-1);updResult()});
+$("shCancel").addEventListener("click",()=>{closeSheet();if(resumeAfterSave)startCamera()});
+$("scrim").addEventListener("click",()=>{closeSheet()});
+$("qtyForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const q=parseInt($("shQty").value,10);if(isNaN(q)||q<0){toast("Cantitate invalida",true);return}
+  const ean=curEan,prev=db.items[ean],cur=prev?prev.cantitate:0,t=now();
+  const after=mode==="add"?cur+q:q;
+  const nume=$("shName").value.trim(),locatie=$("shLoc").value.trim();
+  db.items[ean]={ean,nume,cantitate:after,locatie,creat:prev?prev.creat:t,actualizat:t,demo:prev?!!prev.demo:false};
+  db.log.push({data:t,ean,nume,tip:mode==="add"?"adaugare":"corectie",delta:after-cur,cantitate_dupa:after,locatie});
+  if(!persist())return;
+  if(!db.items[ean].demo)enqueue({data:t,ean,tip:mode==="add"?"adaugare":"corectie",cantitate:q,nume,locatie});
+  closeSheet();toast("Salvat: "+ean+" = "+after+" buc");render();
+  if(resumeAfterSave&&curTab==="vScan")setTimeout(startCamera,350);
+});
+$("shDelete").addEventListener("click",()=>{$("delConfirm").hidden=false});
+$("delNo").addEventListener("click",()=>{$("delConfirm").hidden=true});
+$("delYes").addEventListener("click",()=>{const it=db.items[curEan];if(it){db.log.push({data:now(),ean:it.ean,nume:it.nume,tip:"stergere",delta:-it.cantitate,cantitate_dupa:0,locatie:it.locatie});const wasDemo=it.demo;delete db.items[curEan];persist();if(!wasDemo)enqueue({ean:it.ean,tip:"stergere",cantitate:0})}closeSheet();toast("Produs sters");render()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("sheet").hidden)closeSheet()});
+
+/* ---------- lista ---------- */
+function rowEl(it){
+  const b=document.createElement("button");b.type="button";b.className="row";
+  const nm=document.createElement("span");nm.className="nm"+(it.nume?"":" empty");nm.textContent=it.nume||"Fara nume";
+  if(it.demo){const d=document.createElement("span");d.className="demo";d.textContent="DEMO";nm.append(d)}
+  const q=document.createElement("span");q.className="q";q.textContent=it.cantitate;
+  const m=document.createElement("span");m.className="meta mono";m.textContent=it.ean+(it.locatie?" · "+it.locatie:"")+" · "+fmtDate(it.actualizat);
+  b.append(nm,q,m);b.addEventListener("click",()=>{resumeAfterSave=false;openSheet(it.ean)});return b;
+}
+function sorted(){return Object.values(db.items).sort((a,b)=>b.actualizat.localeCompare(a.actualizat))}
+function render(){
+  const all=sorted();const units=all.reduce((s,i)=>s+i.cantitate,0);
+  $("hdrCount").textContent=all.length+(all.length===1?" produs":" produse")+" · "+units+" buc";
+  $("stItems").textContent=all.length;$("stUnits").textContent=units;$("stLog").textContent=db.log.length;
+  const rec=$("recent");rec.textContent="";all.slice(0,3).forEach(i=>rec.append(rowEl(i)));$("recentCard").hidden=!all.length;
+  const q=$("search").value.trim().toLowerCase();
+  const f=q?all.filter(i=>(i.ean+" "+(i.nume||"")+" "+(i.locatie||"")).toLowerCase().includes(q)):all;
+  const l=$("list");l.textContent="";
+  if(!all.length){const d=document.createElement("div");d.className="empty-state";d.textContent="Niciun produs inca. Scaneaza primul cod sau incarca date demo din Setari.";l.append(d)}
+  else if(!f.length){const d=document.createElement("div");d.className="empty-state";d.textContent="Nimic gasit pentru „"+q+"”.";l.append(d)}
+  else f.forEach(i=>l.append(rowEl(i)));
+  $("listNote").textContent=all.length?("Afisate "+f.length+" din "+all.length+". Apasa pe un produs ca sa corectezi cantitatea."):"";
+}
+$("search").addEventListener("input",render);
+
+/* ---------- CSV ---------- */
+function csvCell(v){v=v==null?"":String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function itemsCsv(){const rows=[["EAN","Nume","Cantitate","Locatie","Creat","Actualizat"]];sorted().forEach(i=>rows.push([i.ean,i.nume,i.cantitate,i.locatie,i.creat,i.actualizat]));return rows.map(r=>r.map(csvCell).join(";")).join("\r\n")}
+function logCsv(){const rows=[["Data","EAN","Nume","Tip","Diferenta","Cantitate dupa","Locatie"]];db.log.forEach(l=>rows.push([l.data,l.ean,l.nume,l.tip,l.delta,l.cantitate_dupa,l.locatie]));return rows.map(r=>r.map(csvCell).join(";")).join("\r\n")}
+let downloadsApi;
+(async()=>{try{downloadsApi=window.claude&&window.claude.use?await window.claude.use("downloads"):null}catch(e){downloadsApi=null}})();
+async function saveCsv(name,text){
+  const data="﻿"+text;
+  if(downloadsApi){try{await downloadsApi.save({filename:name,data});toast("Fisier salvat");return}catch(e){}}
+  if(!window.claude){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast("Fisier descarcat");return}catch(e){}}
+  // fara capabilitate: aratam textul ca sa poata fi copiat
+  showTab("vList");$("csvBox").hidden=false;$("csvBox").value=text;$("csvBox").focus();$("csvBox").select();
+  toast("Selecteaza si copiaza textul de mai jos",true);
+}
+function stamp(){return new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}
+$("btnCsv").addEventListener("click",()=>{if(!Object.keys(db.items).length)return toast("Lista e goala",true);saveCsv("stoc-"+stamp()+".csv",itemsCsv())});
+$("btnLogCsv").addEventListener("click",()=>{if(!db.log.length)return toast("Istoricul e gol",true);saveCsv("istoric-stoc-"+stamp()+".csv",logCsv())});
+$("btnCopy").addEventListener("click",()=>{const t=itemsCsv();const box=$("csvBox");
+  navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t).then(()=>toast("CSV copiat"),()=>{box.hidden=false;box.value=t;box.select();toast("Copiaza manual textul",true)}):(box.hidden=false,box.value=t,box.select())});
+
+/* ---------- demo / stergere ---------- */
+$("btnLoadDemo").addEventListener("click",()=>{const t=now();DEMO.forEach(([ean,nume,c,loc])=>{if(!db.items[ean]){db.items[ean]={ean,nume,cantitate:c,locatie:loc,creat:t,actualizat:t,demo:true};db.log.push({data:t,ean,nume,tip:"adaugare",delta:c,cantitate_dupa:c,locatie:loc})}});persist();render();toast("Date demo incarcate");showTab("vList")});
+$("btnClearDemo").addEventListener("click",()=>{Object.values(db.items).forEach(i=>{if(i.demo)delete db.items[i.ean]});persist();render();toast("Datele demo au fost sterse")});
+$("btnWipe").addEventListener("click",()=>{$("wipeConfirm").hidden=false});
+$("wipeNo").addEventListener("click",()=>{$("wipeConfirm").hidden=true});
+$("wipeYes").addEventListener("click",()=>{db={items:{},log:[]};persist();$("wipeConfirm").hidden=true;render();toast("Toate datele au fost sterse")});
+
+/* pornire */
+$("cfgUrl").value=cfg.url;$("cfgCod").value=cfg.cod;$("cfgDev").value=cfg.telefon;$("cfgDep").value=cfg.depozit||"";
+function setTitle(){const t="Stoc depozit"+(cfg.depozit?" "+cfg.depozit:"");$("hdrTitle").textContent=t;document.title=t}
+setTitle();
+function cfgNote(){$("cfgNote").textContent=linked()?"Legat. Fiecare salvare ajunge in Sheet; daca nu e internet, asteapta si se trimite automat.":"Fara legatura, datele raman doar pe acest telefon."}
+cfgNote();
+$("cfgForm").addEventListener("submit",async e=>{e.preventDefault();
+  cfg.url=$("cfgUrl").value.trim();cfg.cod=$("cfgCod").value.trim();cfg.telefon=$("cfgDev").value.trim();cfg.depozit=$("cfgDep").value.trim();setTitle();
+  if(cfg.url&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cfg.url)){toast("Adresa trebuie sa fie de forma script.google.com/macros/s/.../exec",true);return}
+  try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(err){}
+  cfgNote();if(!linked()){syncLabel();return}
+  if(!queue.length&&!cfg.trimisInitial){Object.values(db.items).filter(i=>!i.demo).forEach(i=>queue.push({id:uid(),data:i.actualizat,ean:i.ean,tip:"corectie",cantitate:i.cantitate,nume:i.nume,locatie:i.locatie}));cfg.trimisInitial=true;try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(err){}saveQueue()}
+  await flush();toast(syncState==="ok"?"Legatura functioneaza":"Nu am putut ajunge la Sheet",syncState!=="ok")});
+$("btnSync").addEventListener("click",()=>flush());
+render();syncLabel();flush();
+})();
+</script>
+</body>
+</html>
