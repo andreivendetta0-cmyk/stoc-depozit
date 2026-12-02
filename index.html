@@ -161,7 +161,7 @@ body{margin:0}
 
   <!-- LISTA -->
   <section class="view" id="vList" hidden>
-    <input type="search" id="search" placeholder="Cauta dupa EAN, nume sau locatie" aria-label="Cauta">
+    <input type="search" id="search" placeholder="Cauta dupa EAN, nume, brand sau locatie" aria-label="Cauta">
     <div class="toolbar">
       <button class="btn btn-steel" id="btnCsv" type="button">Export CSV</button>
       <button class="btn" id="btnCopy" type="button">Copiaza CSV</button>
@@ -189,6 +189,7 @@ body{margin:0}
         <dt>Produse</dt><dd class="mono" id="stItems">0</dd>
         <dt>Bucati total</dt><dd class="mono" id="stUnits">0</dd>
         <dt>Miscari</dt><dd class="mono" id="stLog">0</dd>
+        <dt>Catalog</dt><dd class="mono" id="stCat">0</dd>
         <dt>Camera</dt><dd id="stCam">neverificat</dd>
       </dl>
     </div>
@@ -222,6 +223,7 @@ body{margin:0}
     <div>
       <span class="label">EAN</span>
       <div class="ean-big" id="shEan"></div>
+      <div class="note" id="shBrand" hidden></div>
       <p class="note warn" id="shWarn" hidden></p>
     </div>
     <div class="stock">
@@ -289,6 +291,12 @@ try{queue=JSON.parse(localStorage.getItem(QK)||"[]")}catch(e){}
   cfg.url="https://script.google.com/macros/s/"+u.get("s").replace(/[^\w-]/g,"")+"/exec";cfg.cod=u.get("c");if(u.get("d"))cfg.depozit=u.get("d").slice(0,40);
   localStorage.setItem(CFG,JSON.stringify(cfg));history.replaceState(null,"",location.pathname)}}catch(e){}})();
 const linked=()=>!!(cfg.url&&cfg.cod);
+/* catalog: {ean:[nume,brand]} din foaia Catalog, pastrat pe telefon */
+const CK="stocDepozit.catalog";let catalog={},catalogAt=0;
+try{const c=JSON.parse(localStorage.getItem(CK)||"null");if(c){catalog=c.m||{};catalogAt=c.at||0}}catch(e){}
+function setCatalog(rows){catalog={};(rows||[]).forEach(r=>{if(r[0])catalog[r[0]]=[r[1]||"",r[2]||""]});catalogAt=Date.now();try{localStorage.setItem(CK,JSON.stringify({m:catalog,at:catalogAt}))}catch(e){}}
+function fromCatalog(ean){return catalog[ean]||(ean.length===12?catalog["0"+ean]:null)||(ean.length===13&&ean[0]==="0"?catalog[ean.slice(1)]:null)}
+let wantCatalog=true;
 function saveQueue(){try{localStorage.setItem(QK,JSON.stringify(queue))}catch(e){}}
 function uid(){return (window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))}
 function enqueue(a){if(!linked())return;a.id=uid();a.data=a.data||now();queue.push(a);saveQueue();flush()}
@@ -299,7 +307,7 @@ function syncLabel(){
   setSync("ok","Sincronizat cu Sheet")}
 function applyServer(list){
   const keepDemo={};Object.values(db.items).forEach(i=>{if(i.demo)keepDemo[i.ean]=i});
-  const items={};(list||[]).forEach(p=>{items[p.ean]={ean:p.ean,nume:p.nume,cantitate:p.cantitate,locatie:p.locatie,creat:p.creat||now(),actualizat:p.actualizat||now(),demo:false}});
+  const items={};(list||[]).forEach(p=>{items[p.ean]={ean:p.ean,nume:p.nume,brand:p.brand||"",cantitate:p.cantitate,locatie:p.locatie,creat:p.creat||now(),actualizat:p.actualizat||now(),demo:false}});
   queue.forEach(a=>{const it=items[a.ean];if(a.tip==="stergere"){delete items[a.ean];return}
     const cur=it?it.cantitate:0;items[a.ean]={ean:a.ean,nume:a.nume||(it&&it.nume)||"",locatie:a.locatie||(it&&it.locatie)||"",creat:it?it.creat:a.data,actualizat:a.data,cantitate:a.tip==="corectie"?a.cantitate:cur+a.cantitate,demo:false}});
   Object.keys(keepDemo).forEach(k=>{if(!items[k])items[k]=keepDemo[k]});
@@ -308,7 +316,7 @@ async function call(body){
   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),25000);
   try{
     const r=body?await fetch(cfg.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body),signal:ctl.signal,redirect:"follow"})
-               :await fetch(cfg.url+"?cod="+encodeURIComponent(cfg.cod)+"&t="+Date.now(),{signal:ctl.signal,redirect:"follow"});
+               :await fetch(cfg.url+"?cod="+encodeURIComponent(cfg.cod)+(wantCatalog?"&catalog=1":"")+"&t="+Date.now(),{signal:ctl.signal,redirect:"follow"});
     const j=await r.json();if(!j.ok)throw new Error(j.eroare||"eroare");return j
   }finally{clearTimeout(t)}}
 async function flush(){
@@ -318,6 +326,7 @@ async function flush(){
     if(queue.length){const batch=queue.slice(0,50);j=await call({cod:cfg.cod,telefon:cfg.telefon,actiuni:batch});
       const done=new Set(j.confirmate||[]);queue=queue.filter(a=>!done.has(a.id));saveQueue()}
     else j=await call(null);
+    if(j.catalog){setCatalog(j.catalog);wantCatalog=false}
     applyServer(j.produse);syncing=false;
     if(queue.length)return flush();
     syncLabel();
@@ -456,7 +465,11 @@ function openSheet(ean,suggestName){
   const valid=eanValid(ean);$("shWarn").hidden=valid;$("shWarn").textContent=valid?"":"Cifra de control nu se potriveste. Verifica codul daca l-ai scris de mana.";
   $("shPill").textContent=it?"Exista in lista":"Produs nou";$("shPill").className="pill "+(it?"exists":"new");
   $("shCur").textContent=it?it.cantitate:0;$("shCurLbl").hidden=!it;$("shCur").hidden=!it;
-  $("shName").value=it?it.nume||"":(suggestName||"");$("shLoc").value=it?it.locatie||"":"";
+  const cat=fromCatalog(ean);
+  const brand=(it&&it.brand)||(cat&&cat[1])||"";
+  $("shBrand").hidden=!brand&&!(cat&&!it);$("shBrand").textContent=brand?("Brand: "+brand):"";
+  if(!it&&!cat&&Object.keys(catalog).length)$("shBrand").hidden=false,$("shBrand").textContent="Nu e in catalog. Scrie numele daca vrei.";
+  $("shName").value=it?(it.nume||(cat?cat[0]:"")):((cat&&cat[0])||suggestName||"");$("shLoc").value=it?it.locatie||"":"";
   $("shDelete").hidden=!it;$("delConfirm").hidden=true;
   setMode("add");
   $("shQty").value=it?"":"1";
@@ -489,10 +502,11 @@ $("qtyForm").addEventListener("submit",e=>{
   const ean=curEan,prev=db.items[ean],cur=prev?prev.cantitate:0,t=now();
   const after=mode==="add"?cur+q:q;
   const nume=$("shName").value.trim(),locatie=$("shLoc").value.trim();
-  db.items[ean]={ean,nume,cantitate:after,locatie,creat:prev?prev.creat:t,actualizat:t,demo:prev?!!prev.demo:false};
+  const cat=fromCatalog(ean),brand=(prev&&prev.brand)||(cat&&cat[1])||"";
+  db.items[ean]={ean,nume,brand,cantitate:after,locatie,creat:prev?prev.creat:t,actualizat:t,demo:prev?!!prev.demo:false};
   db.log.push({data:t,ean,nume,tip:mode==="add"?"adaugare":"corectie",delta:after-cur,cantitate_dupa:after,locatie});
   if(!persist())return;
-  if(!db.items[ean].demo)enqueue({data:t,ean,tip:mode==="add"?"adaugare":"corectie",cantitate:q,nume,locatie});
+  if(!db.items[ean].demo)enqueue({data:t,ean,tip:mode==="add"?"adaugare":"corectie",cantitate:q,nume,brand,locatie});
   closeSheet();toast("Salvat: "+ean+" = "+after+" buc");render();
   if(resumeAfterSave&&curTab==="vScan")setTimeout(startCamera,350);
 });
@@ -507,17 +521,17 @@ function rowEl(it){
   const nm=document.createElement("span");nm.className="nm"+(it.nume?"":" empty");nm.textContent=it.nume||"Fara nume";
   if(it.demo){const d=document.createElement("span");d.className="demo";d.textContent="DEMO";nm.append(d)}
   const q=document.createElement("span");q.className="q";q.textContent=it.cantitate;
-  const m=document.createElement("span");m.className="meta mono";m.textContent=it.ean+(it.locatie?" · "+it.locatie:"")+" · "+fmtDate(it.actualizat);
+  const m=document.createElement("span");m.className="meta mono";m.textContent=(it.brand?it.brand+" · ":"")+it.ean+(it.locatie?" · "+it.locatie:"")+" · "+fmtDate(it.actualizat);
   b.append(nm,q,m);b.addEventListener("click",()=>{resumeAfterSave=false;openSheet(it.ean)});return b;
 }
 function sorted(){return Object.values(db.items).sort((a,b)=>b.actualizat.localeCompare(a.actualizat))}
 function render(){
   const all=sorted();const units=all.reduce((s,i)=>s+i.cantitate,0);
   $("hdrCount").textContent=all.length+(all.length===1?" produs":" produse")+" · "+units+" buc";
-  $("stItems").textContent=all.length;$("stUnits").textContent=units;$("stLog").textContent=db.log.length;
+  $("stItems").textContent=all.length;$("stUnits").textContent=units;$("stLog").textContent=db.log.length;$("stCat").textContent=Object.keys(catalog).length+" produse";
   const rec=$("recent");rec.textContent="";all.slice(0,3).forEach(i=>rec.append(rowEl(i)));$("recentCard").hidden=!all.length;
   const q=$("search").value.trim().toLowerCase();
-  const f=q?all.filter(i=>(i.ean+" "+(i.nume||"")+" "+(i.locatie||"")).toLowerCase().includes(q)):all;
+  const f=q?all.filter(i=>(i.ean+" "+(i.nume||"")+" "+(i.brand||"")+" "+(i.locatie||"")).toLowerCase().includes(q)):all;
   const l=$("list");l.textContent="";
   if(!all.length){const d=document.createElement("div");d.className="empty-state";d.textContent="Niciun produs inca. Scaneaza primul cod sau incarca date demo din Setari.";l.append(d)}
   else if(!f.length){const d=document.createElement("div");d.className="empty-state";d.textContent="Nimic gasit pentru „"+q+"”.";l.append(d)}
@@ -528,7 +542,7 @@ $("search").addEventListener("input",render);
 
 /* ---------- CSV ---------- */
 function csvCell(v){v=v==null?"":String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
-function itemsCsv(){const rows=[["EAN","Nume","Cantitate","Locatie","Creat","Actualizat"]];sorted().forEach(i=>rows.push([i.ean,i.nume,i.cantitate,i.locatie,i.creat,i.actualizat]));return rows.map(r=>r.map(csvCell).join(";")).join("\r\n")}
+function itemsCsv(){const rows=[["EAN","Nume","Brand","Cantitate","Locatie","Creat","Actualizat"]];sorted().forEach(i=>rows.push([i.ean,i.nume,i.brand||"",i.cantitate,i.locatie,i.creat,i.actualizat]));return rows.map(r=>r.map(csvCell).join(";")).join("\r\n")}
 function logCsv(){const rows=[["Data","EAN","Nume","Tip","Diferenta","Cantitate dupa","Locatie"]];db.log.forEach(l=>rows.push([l.data,l.ean,l.nume,l.tip,l.delta,l.cantitate_dupa,l.locatie]));return rows.map(r=>r.map(csvCell).join(";")).join("\r\n")}
 let downloadsApi;
 (async()=>{try{downloadsApi=window.claude&&window.claude.use?await window.claude.use("downloads"):null}catch(e){downloadsApi=null}})();
@@ -566,7 +580,7 @@ $("cfgForm").addEventListener("submit",async e=>{e.preventDefault();
   cfgNote();if(!linked()){syncLabel();return}
   if(!queue.length&&!cfg.trimisInitial){Object.values(db.items).filter(i=>!i.demo).forEach(i=>queue.push({id:uid(),data:i.actualizat,ean:i.ean,tip:"corectie",cantitate:i.cantitate,nume:i.nume,locatie:i.locatie}));cfg.trimisInitial=true;try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(err){}saveQueue()}
   await flush();toast(syncState==="ok"?"Legatura functioneaza":"Nu am putut ajunge la Sheet",syncState!=="ok")});
-$("btnSync").addEventListener("click",()=>flush());
+$("btnSync").addEventListener("click",()=>{wantCatalog=true;flush()});
 render();syncLabel();flush();
 })();
 </script>
