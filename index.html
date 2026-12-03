@@ -136,14 +136,14 @@ body{margin:0}
     <div class="viewfinder" id="vf">
       <video id="video" playsinline muted hidden></video>
       <div class="reticle" id="reticle" hidden></div>
-      <div class="vf-msg" id="vfMsg"><strong>Gata de scanare</strong>Apasa Scaneaza si tine codul de bare in dreptunghi.</div>
+      <div class="vf-msg" id="vfMsg"><strong>Gata de scanare</strong>Apasa Scaneaza: se deschide camera telefonului, atinge codul ca sa focalizeze si fa poza.</div>
     </div>
-    <button class="btn btn-primary" id="btnScan" type="button">
+    <label class="btn btn-primary" for="photoIn">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
-      <span id="btnScanTxt">Scaneaza</span>
-    </button>
+      <span>Scaneaza cu camera telefonului</span>
+    </label>
     <div class="grid2">
-      <label class="btn btn-steel" for="photoIn">Fotografiaza codul (claritate maxima)</label>
+      <button class="btn" id="btnScan" type="button"><span id="btnScanTxt">Camera live</span></button>
       <button class="btn" id="btnDemo" type="button">Scanare demo</button>
     </div>
     <div class="grid2" id="camTools" hidden>
@@ -450,8 +450,8 @@ async function startCamera(){
 }
 function camFail(reason){
   camOk=false;$("stCam").textContent="indisponibila";
-  setVf("Camera live nu merge aici",reason+" Foloseste Fotografiaza codul sau EAN manual.");
-  $("scanNote").textContent="Pe telefon, Fotografiaza codul deschide camera foto si citeste codul din poza.";
+  setVf("Camera live nu merge aici",reason+" Foloseste Scaneaza cu camera telefonului sau EAN manual.");
+  $("scanNote").textContent="Scaneaza cu camera telefonului deschide camera foto si citeste codul din poza.";
 }
 function camUi(){$("vfMsg").hidden=true;$("reticle").hidden=false;$("btnScanTxt").textContent="Opreste camera";$("camTools").hidden=false}
 function stopCamera(){
@@ -459,7 +459,7 @@ function stopCamera(){
   try{zxReader&&zxReader.reset()}catch(e){} zxReader=null;
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   const v=$("video");v.hidden=true;try{v.srcObject=null}catch(e){}
-  $("reticle").hidden=true;$("btnScanTxt").textContent="Scaneaza";$("camTools").hidden=true;
+  $("reticle").hidden=true;$("btnScanTxt").textContent="Camera live";$("camTools").hidden=true;
   if(camOk!==false)setVf("Gata de scanare","Apasa Scaneaza si tine codul de bare in dreptunghi.");
 }
 let lastCode="",lastAt=0;
@@ -484,11 +484,17 @@ function cnv(src,sx,sy,sw,sh,maxSide,rot){const k=Math.min(1,maxSide/Math.max(sw
   const c=document.createElement("canvas");const r=rot%180!==0;c.width=r?h:w;c.height=r?w:h;const g=c.getContext("2d");
   g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/180);g.drawImage(src,sx,sy,sw,sh,-w/2,-h/2,w,h);return c}
 function photoVariants(img){const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,out=[];
-  for(const rot of [0,90]){
-    out.push(cnv(img,0,0,W,H,2000,rot),cnv(img,0,0,W,H,1200,rot));
-    out.push(cnv(img,W*.15,H*.25,W*.7,H*.5,1600,rot));          // centru
-    out.push(cnv(img,0,H*.3,W,H*.4,1800,rot));                   // banda orizontala
+  out.push(cnv(img,0,0,W,H,1600,0));
+  out.push(cnv(img,W*.15,H*.25,W*.7,H*.5,2000,0));             // centru
+  for(const rot of [0,90]){                                     // benzi suprapuse, pe latime si pe inaltime
+    const horiz=rot===0;
+    for(const t of [.3,.15,.45,0,.6]){
+      if(horiz)out.push(cnv(img,0,H*t,W,H*.4,2400,0));
+      else out.push(cnv(img,W*t,0,W*.4,H,2400,90));
+    }
   }
+  out.push(cnv(img,W*.25,H*.3,W*.5,H*.4,2000,0),cnv(img,W*.25,H*.3,W*.5,H*.4,2000,90)); // centru mic, marit
+  out.push(cnv(img,0,0,W,H,1600,90),cnv(img,0,0,W,H,1000,0));
   return out}
 async function decodeCanvas(c){
   if("BarcodeDetector" in window){try{const r=await new BarcodeDetector({formats:FORMATS}).detect(c);if(r.length)return r[0].rawValue}catch(e){}}
@@ -504,9 +510,9 @@ $("photoIn").addEventListener("change",async ev=>{
     let code=null;
     if("BarcodeDetector" in window){try{const bmp=await createImageBitmap(f);const r=await new BarcodeDetector({formats:FORMATS}).detect(bmp);if(r.length)code=r[0].rawValue}catch(e){}}
     if(!code){const img=new Image();img.src=url;await img.decode();
-      for(const c of photoVariants(img)){code=await decodeCanvas(c);if(code)break}}
+      const vs=photoVariants(img);for(let i=0;i<vs.length&&!code;i++){$("scanNote").textContent="Citesc codul din poza… "+(i+1)+"/"+vs.length;code=await decodeCanvas(vs[i])}}
     if(code){$("scanNote").textContent="";beep();openSheet(cleanEan(code))}
-    else $("scanNote").textContent="Nu am gasit un cod de bare in poza. Fotografiaza de la 15-20 cm, cu codul drept, clar si bine luminat, sau scrie EAN-ul manual.";
+    else $("scanNote").textContent="Nu am putut citi codul. Mai fa o poza: codul pe mijloc, drept, de la 10-15 cm, atinge-l pe ecran ca sa focalizeze. La coduri foarte mici scrie EAN-ul manual.";
   }finally{URL.revokeObjectURL(url)}
 });
 
