@@ -294,8 +294,12 @@ const linked=()=>!!(cfg.url&&cfg.cod);
 /* catalog: {ean:[nume,brand]} din foaia Catalog, pastrat pe telefon */
 const CK="stocDepozit.catalog";let catalog={},catalogAt=0;
 try{const c=JSON.parse(localStorage.getItem(CK)||"null");if(c){catalog=c.m||{};catalogAt=c.at||0}}catch(e){}
-function setCatalog(rows){catalog={};(rows||[]).forEach(r=>{if(r[0])catalog[r[0]]=[r[1]||"",r[2]||""]});catalogAt=Date.now();try{localStorage.setItem(CK,JSON.stringify({m:catalog,at:catalogAt}))}catch(e){}}
-function fromCatalog(ean){return catalog[ean]||(ean.length===12?catalog["0"+ean]:null)||(ean.length===13&&ean[0]==="0"?catalog[ean.slice(1)]:null)}
+function setCatalog(rows){catalog={};(rows||[]).forEach(r=>{if(r[0])catalog[r[0]]=[r[1]||"",r[2]||""]});catalogAt=Date.now();indexCatalog();try{localStorage.setItem(CK,JSON.stringify({m:catalog,at:catalogAt}))}catch(e){}}
+/* EAN-13 / UPC-A / zerouri pierdute in Sheet: comparam fara zerourile din fata */
+function eanKey(e){return String(e||"").replace(/\D/g,"").replace(/^0+/,"")}
+let catalogZ={};function indexCatalog(){catalogZ={};Object.keys(catalog).forEach(k=>{catalogZ[eanKey(k)]=catalog[k]})}
+indexCatalog();
+function fromCatalog(ean){return catalog[ean]||catalogZ[eanKey(ean)]||null}
 let wantCatalog=true;
 function saveQueue(){try{localStorage.setItem(QK,JSON.stringify(queue))}catch(e){}}
 function uid(){return (window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))}
@@ -353,7 +357,7 @@ const DEMO=[
 /* ---------- utilitare ---------- */
 const now=()=>new Date().toISOString();
 function fmtDate(iso){try{const d=new Date(iso);return d.toLocaleDateString("ro-RO",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("ro-RO",{hour:"2-digit",minute:"2-digit"})}catch(e){return iso}}
-function cleanEan(s){return String(s||"").replace(/\D/g,"")}
+function cleanEan(s){const d=String(s||"").replace(/\D/g,"");return d.length===12?"0"+d:d} /* UPC-A 12 cifre -> EAN-13 cu 0 in fata */
 function eanValid(e){
   if(![8,12,13,14].includes(e.length))return false;
   const d=e.split("").map(Number),chk=d.pop();let s=0;
@@ -377,6 +381,13 @@ document.querySelectorAll("nav.tabs button").forEach(b=>b.addEventListener("clic
 
 /* ---------- camera ---------- */
 let stream=null,scanning=false,zxReader=null,detector=null,rafId=0,camOk=null,resumeAfterSave=false;
+/* focalizare continua + zoom usor (telefonul poate sta mai departe, unde focalizeaza) */
+async function camTune(st){try{const tr=st.getVideoTracks()[0];if(!tr||!tr.getCapabilities)return;const c=tr.getCapabilities(),adv={};
+  if(c.focusMode&&c.focusMode.includes("continuous"))adv.focusMode="continuous";
+  if(c.zoom&&c.zoom.max>=1.5)adv.zoom=Math.min(2,c.zoom.max);
+  if(Object.keys(adv).length)await tr.applyConstraints({advanced:[adv]})}catch(e){}}
+function camRefocus(){try{const so=stream||$("video").srcObject;const tr=so&&so.getVideoTracks()[0];if(!tr||!tr.getCapabilities)return;const c=tr.getCapabilities();
+  if(c.focusMode&&c.focusMode.includes("single-shot"))tr.applyConstraints({advanced:[{focusMode:"single-shot"}]}).then(()=>camTune(so)).catch(()=>{})}catch(e){}}
 const FORMATS=["ean_13","ean_8","upc_a","upc_e","code_128"];
 function setVf(title,text){$("vfMsg").hidden=false;$("vfMsg").innerHTML="";const s=document.createElement("strong");s.textContent=title;$("vfMsg").append(s,document.createTextNode(text))}
 async function startCamera(){
@@ -388,14 +399,15 @@ async function startCamera(){
     let useNative=false;
     if("BarcodeDetector" in window){try{const sup=await BarcodeDetector.getSupportedFormats();const f=FORMATS.filter(x=>sup.includes(x));if(f.length){detector=new BarcodeDetector({formats:f});useNative=true}}catch(e){}}
     if(useNative){
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
-      const v=$("video");v.srcObject=stream;v.hidden=false;await v.play();
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+      const v=$("video");v.srcObject=stream;v.hidden=false;await v.play();camTune(stream);
       scanning=true;camUi();loopNative();
     }else if(window.ZXing){
       const hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
       zxReader=new ZXing.BrowserMultiFormatReader(hints,300);
       const v=$("video");v.hidden=false;
       await zxReader.decodeFromConstraints({video:{facingMode:{ideal:"environment"}},audio:false},v,(res)=>{if(res&&scanning)onCode(res.getText())});
+      setTimeout(()=>{const so=$("video").srcObject;if(so)camTune(so)},500);
       scanning=true;camUi();
     }else{return camFail("Biblioteca de citire coduri nu s-a incarcat.")}
     camOk=true;$("stCam").textContent="functioneaza";
@@ -454,12 +466,14 @@ $("photoIn").addEventListener("change",async ev=>{
   }finally{URL.revokeObjectURL(url)}
 });
 
+$("video").addEventListener("click",camRefocus);
 $("manualForm").addEventListener("submit",e=>{e.preventDefault();const v=cleanEan($("manualEan").value);if(v.length<6){$("scanNote").textContent="Scrie un EAN de 8 sau 13 cifre.";return}$("manualEan").value="";resumeAfterSave=false;openSheet(v)});
 $("btnDemo").addEventListener("click",()=>{const d=DEMO[Math.floor(Math.random()*DEMO.length)];resumeAfterSave=false;beep();openSheet(d[0],d[1])});
 
 /* ---------- foaie cantitate ---------- */
 let curEan=null,mode="add";
 function openSheet(ean,suggestName){
+  if(!db.items[ean]){const k=Object.keys(db.items).find(x=>eanKey(x)===eanKey(ean));if(k)ean=k}
   curEan=ean;const it=db.items[ean];
   $("shEan").textContent=ean;
   const valid=eanValid(ean);$("shWarn").hidden=valid;$("shWarn").textContent=valid?"":"Cifra de control nu se potriveste. Verifica codul daca l-ai scris de mana.";
