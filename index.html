@@ -116,6 +116,8 @@ h2{font-size:1rem;margin:0}
 .sync.err{color:var(--bad)}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0}
+#btnTorch.on{background:#f5c542;border-color:#d4a017}
+#camInfo{font-size:12px;opacity:.7;margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -141,9 +143,15 @@ body{margin:0}
       <span id="btnScanTxt">Scaneaza</span>
     </button>
     <div class="grid2">
-      <label class="btn btn-steel" for="photoIn">Fotografiaza codul</label>
+      <label class="btn btn-steel" for="photoIn">Fotografiaza codul (claritate maxima)</label>
       <button class="btn" id="btnDemo" type="button">Scanare demo</button>
     </div>
+    <div class="grid2" id="camTools" hidden>
+      <button class="btn" id="btnFocus" type="button">Focus</button>
+      <button class="btn" id="btnSwitchCam" type="button">Schimba camera</button>
+      <button class="btn" id="btnTorch" type="button" hidden>Lanterna</button>
+    </div>
+    <p class="note" id="camInfo"></p>
     <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
     <form class="field" id="manualForm" autocomplete="off">
       <label class="label" for="manualEan">Sau introdu EAN manual</label>
@@ -380,16 +388,44 @@ function showTab(id){
 document.querySelectorAll("nav.tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 
 /* ---------- camera ---------- */
-let stream=null,scanning=false,zxReader=null,detector=null,rafId=0,camOk=null,resumeAfterSave=false;
-/* focalizare continua + zoom usor (telefonul poate sta mai departe, unde focalizeaza) */
-async function camTune(st){try{const tr=st.getVideoTracks()[0];if(!tr||!tr.getCapabilities)return;const c=tr.getCapabilities(),adv={};
-  if(c.focusMode&&c.focusMode.includes("continuous"))adv.focusMode="continuous";
-  if(c.zoom&&c.zoom.max>=1.5)adv.zoom=Math.min(2,c.zoom.max);
-  if(Object.keys(adv).length)await tr.applyConstraints({advanced:[adv]})}catch(e){}}
-function camRefocus(){try{const so=stream||$("video").srcObject;const tr=so&&so.getVideoTracks()[0];if(!tr||!tr.getCapabilities)return;const c=tr.getCapabilities();
-  if(c.focusMode&&c.focusMode.includes("single-shot"))tr.applyConstraints({advanced:[{focusMode:"single-shot"}]}).then(()=>camTune(so)).catch(()=>{})}catch(e){}}
+let stream=null,scanning=false,zxReader=null,detector=null,rafId=0,camOk=null,resumeAfterSave=false,torchOn=false;
+const CAMK="stocDepozit.camId";
 const FORMATS=["ean_13","ean_8","upc_a","upc_e","code_128"];
 function setVf(title,text){$("vfMsg").hidden=false;$("vfMsg").innerHTML="";const s=document.createElement("strong");s.textContent=title;$("vfMsg").append(s,document.createTextNode(text))}
+/* camerele din spate; pe Android "camera2 0" e de obicei camera principala (cu autofocus), celelalte sunt ultra-wide/macro */
+async function backCams(){try{const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==="videoinput");
+  const back=d.filter(x=>/back|rear|environment|spate|posterio/i.test(x.label));const l=back.length?back:d;
+  const num=x=>{const m=x.label.match(/camera2?\s*(\d+)/i);return m?+m[1]:99};return l.slice().sort((a,b)=>num(a)-num(b))}catch(e){return[]}}
+function savedCam(){try{return localStorage.getItem(CAMK)||""}catch(e){return""}}
+function vidConstraints(id){const v={width:{ideal:1920},height:{ideal:1080}};if(id)v.deviceId={exact:id};else v.facingMode={ideal:"environment"};return{video:v,audio:false}}
+async function openStream(){
+  let id=savedCam(),st=null;
+  if(id){try{st=await navigator.mediaDevices.getUserMedia(vidConstraints(id))}catch(e){id="";try{localStorage.removeItem(CAMK)}catch(_){}}}
+  if(!st){st=await navigator.mediaDevices.getUserMedia(vidConstraints(""));
+    // prima pornire: daca browserul a ales alta camera decat cea principala, o schimbam
+    const cams=await backCams();const cur=st.getVideoTracks()[0].getSettings().deviceId;
+    if(cams.length>1&&cams[0].deviceId&&cams[0].deviceId!==cur){try{const st2=await navigator.mediaDevices.getUserMedia(vidConstraints(cams[0].deviceId));st.getTracks().forEach(t=>t.stop());st=st2}catch(e){}}}
+  return st}
+async function camTune(st){try{const tr=st.getVideoTracks()[0];if(!tr||!tr.getCapabilities)return;const c=tr.getCapabilities(),adv={};
+  if(c.focusMode&&c.focusMode.includes("continuous"))adv.focusMode="continuous";
+  if(c.zoom)adv.zoom=Math.max(c.zoom.min||1,1); /* fara zoom digital: strica claritatea */
+  if(Object.keys(adv).length)await tr.applyConstraints({advanced:[adv]})}catch(e){}
+  camInfo(st)}
+function camInfo(st){try{const tr=st.getVideoTracks()[0],s=tr.getSettings(),c=tr.getCapabilities?tr.getCapabilities():{};
+  $("camInfo").textContent=(s.width&&s.height?s.width+"x"+s.height:"")+(tr.label?" · "+tr.label:"")+(s.focusMode?" · focus "+s.focusMode:"");
+  $("btnTorch").hidden=!c.torch}catch(e){}}
+function curStream(){return stream||$("video").srcObject}
+function camRefocus(){try{const so=curStream();const tr=so&&so.getVideoTracks()[0];if(!tr||!tr.getCapabilities){camRestart();return}const c=tr.getCapabilities();const fm=c.focusMode||[];
+  if(fm.includes("single-shot"))tr.applyConstraints({advanced:[{focusMode:"single-shot"}]}).then(()=>setTimeout(()=>camTune(so),1200)).catch(()=>camTune(so));
+  else if(fm.includes("continuous"))tr.applyConstraints({advanced:[{focusMode:"manual"}]}).catch(()=>{}).then(()=>tr.applyConstraints({advanced:[{focusMode:"continuous"}]})).catch(()=>{}).then(()=>camTune(so));
+  else camRestart();toast("Refocalizare...")}catch(e){camRestart()}}
+async function camRestart(){try{stopCamera()}catch(e){}setTimeout(()=>startCamera(),250)}
+async function toggleTorch(){try{const tr=curStream().getVideoTracks()[0];torchOn=!torchOn;await tr.applyConstraints({advanced:[{torch:torchOn}]});$("btnTorch").classList.toggle("on",torchOn)}catch(e){toast("Lanterna nu e disponibila",true)}}
+async function switchCam(){const cams=await backCams();if(cams.length<2){toast("Telefonul ofera o singura camera aici");return}
+  const cur=(curStream()&&curStream().getVideoTracks()[0].getSettings().deviceId)||savedCam();
+  const i=cams.findIndex(c=>c.deviceId===cur);const nx=cams[(i+1)%cams.length];
+  try{localStorage.setItem(CAMK,nx.deviceId)}catch(e){}
+  stopCamera();startCamera()}
 async function startCamera(){
   if(scanning)return stopCamera();
   $("scanNote").textContent="";
@@ -398,18 +434,14 @@ async function startCamera(){
   try{
     let useNative=false;
     if("BarcodeDetector" in window){try{const sup=await BarcodeDetector.getSupportedFormats();const f=FORMATS.filter(x=>sup.includes(x));if(f.length){detector=new BarcodeDetector({formats:f});useNative=true}}catch(e){}}
-    if(useNative){
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
-      const v=$("video");v.srcObject=stream;v.hidden=false;await v.play();camTune(stream);
-      scanning=true;camUi();loopNative();
-    }else if(window.ZXing){
-      const hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
-      zxReader=new ZXing.BrowserMultiFormatReader(hints,300);
-      const v=$("video");v.hidden=false;
-      await zxReader.decodeFromConstraints({video:{facingMode:{ideal:"environment"}},audio:false},v,(res)=>{if(res&&scanning)onCode(res.getText())});
-      setTimeout(()=>{const so=$("video").srcObject;if(so)camTune(so)},500);
-      scanning=true;camUi();
-    }else{return camFail("Biblioteca de citire coduri nu s-a incarcat.")}
+    if(!useNative&&!window.ZXing)return camFail("Biblioteca de citire coduri nu s-a incarcat.");
+    stream=await openStream();
+    const v=$("video");v.srcObject=stream;v.hidden=false;await v.play();await camTune(stream);
+    scanning=true;camUi();
+    if(useNative)loopNative();
+    else{const hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+      zxReader=new ZXing.BrowserMultiFormatReader(hints,250);
+      zxReader.decodeFromStream(stream,v,(res)=>{if(res&&scanning)onCode(res.getText())})}
     camOk=true;$("stCam").textContent="functioneaza";
   }catch(e){
     stopCamera();
@@ -418,16 +450,16 @@ async function startCamera(){
 }
 function camFail(reason){
   camOk=false;$("stCam").textContent="indisponibila";
-  setVf("Camera live nu merge aici",reason+" In previzualizare e normal. Foloseste Fotografiaza codul, EAN manual sau Scanare demo.");
+  setVf("Camera live nu merge aici",reason+" Foloseste Fotografiaza codul sau EAN manual.");
   $("scanNote").textContent="Pe telefon, Fotografiaza codul deschide camera foto si citeste codul din poza.";
 }
-function camUi(){$("vfMsg").hidden=true;$("reticle").hidden=false;$("btnScanTxt").textContent="Opreste camera"}
+function camUi(){$("vfMsg").hidden=true;$("reticle").hidden=false;$("btnScanTxt").textContent="Opreste camera";$("camTools").hidden=false}
 function stopCamera(){
-  scanning=false;cancelAnimationFrame(rafId);
+  scanning=false;cancelAnimationFrame(rafId);torchOn=false;$("btnTorch").classList.remove("on");
   try{zxReader&&zxReader.reset()}catch(e){} zxReader=null;
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   const v=$("video");v.hidden=true;try{v.srcObject=null}catch(e){}
-  $("reticle").hidden=true;$("btnScanTxt").textContent="Scaneaza";
+  $("reticle").hidden=true;$("btnScanTxt").textContent="Scaneaza";$("camTools").hidden=true;
   if(camOk!==false)setVf("Gata de scanare","Apasa Scaneaza si tine codul de bare in dreptunghi.");
 }
 let lastCode="",lastAt=0;
@@ -435,16 +467,35 @@ async function loopNative(){
   if(!scanning)return;
   const v=$("video");
   try{if(v.readyState>=2){const r=await detector.detect(v);if(r&&r.length&&scanning){onCode(r[0].rawValue);return}}}catch(e){}
-  rafId=requestAnimationFrame(()=>setTimeout(loopNative,120));
+  rafId=requestAnimationFrame(()=>setTimeout(loopNative,100));
 }
 function onCode(raw){
   const e=cleanEan(raw);if(!e)return;
   const t=Date.now();if(e===lastCode&&t-lastAt<2500)return;lastCode=e;lastAt=t;
   beep();resumeAfterSave=scanning;stopCamera();openSheet(e);
 }
+$("btnTorch").addEventListener("click",toggleTorch);
+$("btnSwitchCam").addEventListener("click",switchCam);
 $("btnScan").addEventListener("click",startCamera);
+$("btnFocus").addEventListener("click",camRefocus);
 
-/* poza -> cod */
+/* poza -> cod: poza la rezolutie maxima din aplicatia camerei; incercam mai multe variante (marimi, decupaje, rotiri) */
+function cnv(src,sx,sy,sw,sh,maxSide,rot){const k=Math.min(1,maxSide/Math.max(sw,sh));const w=Math.round(sw*k),h=Math.round(sh*k);
+  const c=document.createElement("canvas");const r=rot%180!==0;c.width=r?h:w;c.height=r?w:h;const g=c.getContext("2d");
+  g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/180);g.drawImage(src,sx,sy,sw,sh,-w/2,-h/2,w,h);return c}
+function photoVariants(img){const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,out=[];
+  for(const rot of [0,90]){
+    out.push(cnv(img,0,0,W,H,2000,rot),cnv(img,0,0,W,H,1200,rot));
+    out.push(cnv(img,W*.15,H*.25,W*.7,H*.5,1600,rot));          // centru
+    out.push(cnv(img,0,H*.3,W,H*.4,1800,rot));                   // banda orizontala
+  }
+  return out}
+async function decodeCanvas(c){
+  if("BarcodeDetector" in window){try{const r=await new BarcodeDetector({formats:FORMATS}).detect(c);if(r.length)return r[0].rawValue}catch(e){}}
+  if(window.ZXing){try{const hints=new Map();hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
+    const r=await new ZXing.BrowserMultiFormatReader(hints).decodeFromImageUrl(c.toDataURL("image/jpeg",.95));return r.getText()}catch(e){}}
+  return null}
 $("photoIn").addEventListener("change",async ev=>{
   const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(!f)return;
   $("scanNote").textContent="Citesc codul din poza…";
@@ -452,17 +503,10 @@ $("photoIn").addEventListener("change",async ev=>{
   try{
     let code=null;
     if("BarcodeDetector" in window){try{const bmp=await createImageBitmap(f);const r=await new BarcodeDetector({formats:FORMATS}).detect(bmp);if(r.length)code=r[0].rawValue}catch(e){}}
-    if(!code&&window.ZXing){
-      const img=new Image();img.src=url;await img.decode();
-      // micsoram pozele mari, ZXing merge mai sigur pe ~1200px
-      const s=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight));
-      const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      const hints=new Map();hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
-      try{const r=await new ZXing.BrowserMultiFormatReader(hints).decodeFromImageUrl(c.toDataURL("image/jpeg",.92));code=r.getText()}catch(e){}
-    }
+    if(!code){const img=new Image();img.src=url;await img.decode();
+      for(const c of photoVariants(img)){code=await decodeCanvas(c);if(code)break}}
     if(code){$("scanNote").textContent="";beep();openSheet(cleanEan(code))}
-    else $("scanNote").textContent="Nu am gasit un cod de bare in poza. Incearca mai aproape, cu codul drept si bine luminat, sau scrie EAN-ul manual.";
+    else $("scanNote").textContent="Nu am gasit un cod de bare in poza. Fotografiaza de la 15-20 cm, cu codul drept, clar si bine luminat, sau scrie EAN-ul manual.";
   }finally{URL.revokeObjectURL(url)}
 });
 
