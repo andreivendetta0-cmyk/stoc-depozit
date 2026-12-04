@@ -121,10 +121,23 @@ h2{font-size:1rem;margin:0}
 body{margin:0}
 #btnTorch.on{background:#f5c542;border-color:#d4a017}
 #camInfo{font-size:12px;opacity:.7;margin:4px 0 0}
+#depBar{display:none;position:sticky;top:0;z-index:30;margin:0 -16px 10px;padding:10px 16px;color:#fff;font-weight:800;font-size:1.15rem;letter-spacing:.02em;text-align:center;text-transform:uppercase}
+#depBar.on{display:block}
+#shDep{display:none;margin:-4px 0 8px;padding:8px 12px;border-radius:10px;color:#fff;font-weight:800;text-align:center;text-transform:uppercase}
+#shDep.on{display:block}
+#qtyForm.sheet-in{gap:9px}
+#shTitle{font-weight:800;font-size:1.3rem;line-height:1.25;margin-bottom:4px;word-break:break-word}
+#shTitle:empty{display:none}
+#qtyForm .ean-big{font-size:1.2rem}
+#qtyForm .stock .n{font-size:1.5rem}
+#qtyForm .btn{padding:11px 14px}
+#qtyForm input{padding:10px}
+.acts{display:grid;grid-template-columns:1fr 2fr;gap:10px;position:sticky;bottom:0;background:var(--panel);padding-top:6px}
 </style>
 </head>
 <body>
 <div class="app">
+  <div id="depBar"></div>
   <header>
     <div>
       <h1 id="hdrTitle">Stoc depozit</h1>
@@ -155,7 +168,7 @@ body{margin:0}
       <button class="btn" id="btnTorch" type="button" hidden>Lanterna</button>
     </div>
     <p class="note" id="camInfo"></p>
-    <p class="note" style="font-size:11px;opacity:.55;margin:2px 0 0">Versiune v5 · 3 dec</p>
+    <p class="note" style="font-size:11px;opacity:.55;margin:2px 0 0">Versiune v7 · 4 dec</p>
     <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
     <form class="field" id="manualForm" autocomplete="off">
       <label class="label" for="manualEan">Sau introdu EAN manual</label>
@@ -185,12 +198,12 @@ body{margin:0}
 
   <!-- SETARI -->
   <section class="view" id="vSet" hidden>
-    <p class="note" style="margin:0 0 8px">Versiune aplicatie: <b>v5 · 3 dec</b></p>
+    <p class="note" style="margin:0 0 8px">Versiune aplicatie: <b>v7 · 4 dec</b></p>
     <div class="card">
       <h2>Legatura cu Google Sheet</h2>
       <p class="note" id="cfgNote">Fara legatura, datele raman doar pe acest telefon.</p>
       <form class="field" id="cfgForm" autocomplete="off" style="gap:10px">
-        <div class="field"><label class="label" for="cfgUrl">Adresa aplicatiei Apps Script</label><input type="text" id="cfgUrl" class="mono" placeholder="https://script.google.com/macros/s/.../exec" spellcheck="false"></div>
+        <div class="field"><label class="label" for="cfgUrl">Adresa aplicatiei Apps Script</label><input type="text" id="cfgUrl" class="mono" placeholder="https://script.google.com/macros/s/.../exec" spellcheck="false"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="preset" data-id="AKfycbzk-5pWt7eM78PI4pWyfrup7maLyMRJgdf85yKmfZhtCyeUS0NCytJO2AhV-opHaV6YwA" data-dep="Iasi Anderson" style="min-height:40px;padding:8px 12px;font-size:.85rem">Iasi Anderson</button><button type="button" class="preset" data-id="AKfycbxg1W1WDuwVz0FHR9Ip19b7fGgCnIM05F3xiTZrVHhFLJ8cTcjvS4a89Ou9XQaDVj53" data-dep="Salon Crybelle" style="min-height:40px;padding:8px 12px;font-size:.85rem">Salon Crybelle</button></div><p class="note" style="margin:4px 0 0">Apasa depozitul, apoi pune codul de acces si Salveaza.</p></div>
         <div class="grid2">
           <div class="field"><label class="label" for="cfgCod">Cod acces</label><input type="text" id="cfgCod" class="mono" spellcheck="false"></div>
           <div class="field"><label class="label" for="cfgDep">Depozit (oras)</label><input type="text" id="cfgDep" placeholder="ex. Iasi"></div>
@@ -233,8 +246,9 @@ body{margin:0}
 <div class="scrim" id="scrim" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shEan" hidden>
   <form class="sheet-in" id="qtyForm" autocomplete="off">
+    <div id="shDep"></div>
     <div>
-      <span class="label">EAN</span>
+      <div id="shTitle"></div>
       <div class="ean-big" id="shEan"></div>
       <div class="note" id="shBrand" hidden></div>
       <p class="note warn" id="shWarn" hidden></p>
@@ -261,11 +275,11 @@ body{margin:0}
       <div class="field"><label class="label" for="shName">Nume (optional)</label><input type="text" id="shName" placeholder="ex. Matrix SoColor 7N"></div>
       <div class="field"><label class="label" for="shLoc">Locatie (optional)</label><input type="text" id="shLoc" placeholder="ex. R3-P2"></div>
     </div>
-    <button class="btn btn-primary" type="submit">Salveaza</button>
-    <div class="grid2">
+    <div class="acts">
       <button class="btn" type="button" id="shCancel">Renunta</button>
-      <button class="btn btn-danger" type="button" id="shDelete" hidden>Sterge produsul</button>
+      <button class="btn btn-primary" type="submit">Salveaza</button>
     </div>
+    <button class="btn btn-danger" type="button" id="shDelete" hidden>Sterge produsul</button>
     <div class="confirm" id="delConfirm" hidden>
       <span>Stergi produsul din lista?</span>
       <button class="btn btn-danger" id="delYes" type="button">Da</button>
@@ -301,7 +315,7 @@ let cfg={url:"",cod:"",telefon:""},queue=[],syncState="local",syncing=false;
 try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(CFG)||"{}"))}catch(e){}
 try{queue=JSON.parse(localStorage.getItem(QK)||"[]")}catch(e){}
 (function(){try{const u=new URLSearchParams(location.search);if(u.get("s")&&u.get("c")){
-  cfg.url="https://script.google.com/macros/s/"+u.get("s").replace(/[^\w-]/g,"")+"/exec";cfg.cod=u.get("c");if(u.get("d"))cfg.depozit=u.get("d").slice(0,40);
+  cfg.url="https://script.google.com/macros/s/"+u.get("s").replace(/[^\w-]/g,"")+"/exec";cfg.cod=u.get("c");if(u.get("d"))cfg.depozit=u.get("d").slice(0,40);cfg.trimisInitial=true;
   localStorage.setItem(CFG,JSON.stringify(cfg));history.replaceState(null,"",location.pathname)}}catch(e){}})();
 const linked=()=>!!(cfg.url&&cfg.cod);
 /* catalog: {ean:[nume,brand]} din foaia Catalog, pastrat pe telefon */
@@ -340,11 +354,12 @@ async function flush(){
   if(!linked()||syncing)return;syncing=true;syncLabel();
   try{
     let j;
-    if(queue.length){const batch=queue.slice(0,50);j=await call({cod:cfg.cod,telefon:cfg.telefon,actiuni:batch});
+    if(queue.length){const batch=queue.slice(0,20);j=await call({cod:cfg.cod,telefon:cfg.telefon,actiuni:batch});
       const done=new Set(j.confirmate||[]);queue=queue.filter(a=>!done.has(a.id));saveQueue()}
     else j=await call(null);
     if(j.catalog){setCatalog(j.catalog);wantCatalog=false}
     applyServer(j.produse);syncing=false;
+    if(!cfg.trimisInitial){cfg.trimisInitial=true;try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(e){}}
     if(queue.length)return flush();
     syncLabel();
   }catch(e){syncing=false;
@@ -357,6 +372,8 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast("Nu am putut salva in browser",true);return false}}
 load();
+/* v6: scoate din coada copiile in masa ale stocului (corectii identice cu ce e deja pe telefon, venite din Sheet) */
+(function(){try{if(queue.length<20)return;const dup=queue.filter(a=>{const it=db.items[a.ean];return a.tip==="corectie"&&it&&!it.demo&&Number(a.cantitate)===Number(it.cantitate)&&a.data===it.actualizat});if(dup.length<20)return;const ids=new Set(dup.map(a=>a.id));queue=queue.filter(a=>!ids.has(a.id));saveQueue();cfg.trimisInitial=true;localStorage.setItem(CFG,JSON.stringify(cfg))}catch(e){}})();
 
 const DEMO=[
  ["3474636977369","Matrix SoColor Pre-Bonded 7N 90ml",14,"R1-P2"],
@@ -539,7 +556,7 @@ function openSheet(ean,suggestName){
   const brand=(it&&it.brand)||(cat&&cat[1])||"";
   $("shBrand").hidden=!brand&&!(cat&&!it);$("shBrand").textContent=brand?("Brand: "+brand):"";
   if(!it&&!cat&&Object.keys(catalog).length)$("shBrand").hidden=false,$("shBrand").textContent="Nu e in catalog. Scrie numele daca vrei.";
-  $("shName").value=it?(it.nume||(cat?cat[0]:"")):((cat&&cat[0])||suggestName||"");$("shLoc").value=it?it.locatie||"":"";
+  $("shName").value=it?(it.nume||(cat?cat[0]:"")):((cat&&cat[0])||suggestName||"");$("shLoc").value=it?it.locatie||"":"";shTitleUpd();
   $("shDelete").hidden=!it;$("delConfirm").hidden=true;
   setMode("add");
   $("shQty").value=it?"":"1";
@@ -639,12 +656,21 @@ $("wipeYes").addEventListener("click",()=>{db={items:{},log:[]};persist();$("wip
 
 /* pornire */
 $("cfgUrl").value=cfg.url;$("cfgCod").value=cfg.cod;$("cfgDev").value=cfg.telefon;$("cfgDep").value=cfg.depozit||"";
-function setTitle(){const t="Stoc depozit"+(cfg.depozit?" "+cfg.depozit:"");$("hdrTitle").textContent=t;document.title=t}
+function shTitleUpd(){$("shTitle").textContent=$("shName").value.trim()}
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="shName")shTitleUpd()});
+function depColor(d){d=String(d||"").toLowerCase();if(!d)return "";if(d.includes("crybelle"))return "#c2185b";return ""}
+function setTitle(){const t="Stoc depozit"+(cfg.depozit?" "+cfg.depozit:"");$("hdrTitle").textContent=t;document.title=t;
+  const c=depColor(cfg.depozit),bar=$("depBar"),sd=$("shDep");
+  if(c){bar.textContent=cfg.depozit;bar.style.background=c;bar.classList.add("on");sd.textContent="Salvezi in: "+cfg.depozit;sd.style.background=c;sd.classList.add("on");$("hdrTitle").style.color=c}
+  else{bar.classList.remove("on");sd.classList.remove("on");$("hdrTitle").style.color=""}
+  let m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement("meta");m.name="theme-color";document.head.appendChild(m)}m.content=c||"#ffffff"}
 setTitle();
 function cfgNote(){$("cfgNote").textContent=linked()?"Legat. Fiecare salvare ajunge in Sheet; daca nu e internet, asteapta si se trimite automat.":"Fara legatura, datele raman doar pe acest telefon."}
 cfgNote();
+function normUrl(v){v=String(v||"").trim();if(/^[\w-]{30,}$/.test(v))return "https://script.google.com/macros/s/"+v+"/exec";const m=v.match(/macros\/s\/([\w-]{30,})/);if(m)return "https://script.google.com/macros/s/"+m[1]+"/exec";try{const u=new URL(v);if(u.searchParams.get("s"))return "https://script.google.com/macros/s/"+u.searchParams.get("s").replace(/[^\w-]/g,"")+"/exec"}catch(e){}return v}
+document.querySelectorAll(".preset").forEach(b=>b.addEventListener("click",()=>{$("cfgUrl").value="https://script.google.com/macros/s/"+b.dataset.id+"/exec";$("cfgDep").value=b.dataset.dep;if(cfg.url&&!cfg.url.includes(b.dataset.id))$("cfgCod").value="";$("cfgCod").focus();toast("Adresa "+b.dataset.dep+" pusa. Pune codul de acces si Salveaza.")}));
 $("cfgForm").addEventListener("submit",async e=>{e.preventDefault();
-  cfg.url=$("cfgUrl").value.trim();cfg.cod=$("cfgCod").value.trim();cfg.telefon=$("cfgDev").value.trim();cfg.depozit=$("cfgDep").value.trim();setTitle();
+  cfg.url=normUrl($("cfgUrl").value);cfg.cod=$("cfgCod").value.trim();cfg.telefon=$("cfgDev").value.trim();cfg.depozit=$("cfgDep").value.trim();setTitle();
   if(cfg.url&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cfg.url)){toast("Adresa trebuie sa fie de forma script.google.com/macros/s/.../exec",true);return}
   try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(err){}
   cfgNote();if(!linked()){syncLabel();return}
