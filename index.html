@@ -123,6 +123,9 @@ body{margin:0}
 #camInfo{font-size:12px;opacity:.7;margin:4px 0 0}
 #depBar{display:none;position:sticky;top:0;z-index:30;margin:0 -16px 10px;padding:10px 16px;color:#fff;font-weight:800;font-size:1.15rem;letter-spacing:.02em;text-align:center;text-transform:uppercase}
 #depBar.on{display:block}
+#depSw{display:none;gap:8px;margin:0 0 10px}#depSw.on{display:flex}
+#depSw button{flex:1;min-height:44px;padding:8px;font:700 .9rem var(--f-ui);border-radius:8px;border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+#depSw button.cur{color:#fff;border-color:transparent}
 #shDep{display:none;margin:-4px 0 8px;padding:8px 12px;border-radius:10px;color:#fff;font-weight:800;text-align:center;text-transform:uppercase}
 #shDep.on{display:block}
 #qtyForm.sheet-in{gap:9px}
@@ -147,6 +150,7 @@ body{margin:0}
 <body>
 <div class="app">
   <div id="depBar"></div>
+  <div id="depSw"></div>
   <header>
     <div>
       <h1 id="hdrTitle">Stoc depozit</h1>
@@ -177,7 +181,7 @@ body{margin:0}
       <button class="btn" id="btnTorch" type="button" hidden>Lanterna</button>
     </div>
     <p class="note" id="camInfo"></p>
-    <p class="note" style="font-size:11px;opacity:.55;margin:2px 0 0">Versiune v8 · 4 dec</p>
+    <p class="note" style="font-size:11px;opacity:.55;margin:2px 0 0">Versiune v9 · 4 dec</p>
     <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
     <form class="field" id="manualForm" autocomplete="off">
       <label class="label" for="manualEan">Sau introdu EAN manual</label>
@@ -228,7 +232,7 @@ body{margin:0}
 
   <!-- SETARI -->
   <section class="view" id="vSet" hidden>
-    <p class="note" style="margin:0 0 8px">Versiune aplicatie: <b>v8 · 4 dec</b></p>
+    <p class="note" style="margin:0 0 8px">Versiune aplicatie: <b>v9 · 4 dec</b></p>
     <div class="card">
       <h2>Legatura cu Google Sheet</h2>
       <p class="note" id="cfgNote">Fara legatura, datele raman doar pe acest telefon.</p>
@@ -333,7 +337,17 @@ body{margin:0}
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-const KEY="stocDepozit.v1";
+/* profiluri: mai multe depozite in acelasi browser, date separate */
+const PROFK="stocDepozit.profil",PKEYS=["stocDepozit.v1","stocDepozit.cfg","stocDepozit.queue","stocDepozit.catalog","stocDepozit.cart","stocDepozit.notes"];
+const profOf=d=>{d=String(d||"").toLowerCase();if(!d||/anderson|iasi/.test(d))return "";return d.replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30)};
+let PROF="";try{PROF=localStorage.getItem(PROFK)||"";const u0=new URLSearchParams(location.search);if(u0.get("s")&&u0.get("c")&&u0.get("d")!==null){PROF=profOf(u0.get("d"));localStorage.setItem(PROFK,PROF)}
+  /* mutare: daca profilul implicit contine Crybelle (setat inainte de v9), il mut in profilul lui */
+  const c0=JSON.parse(localStorage.getItem("stocDepozit.cfg")||"{}"),pc=profOf(c0.depozit);
+  if(pc&&!localStorage.getItem("stocDepozit.cfg."+pc)){PKEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null){localStorage.setItem(k+"."+pc,v);localStorage.removeItem(k)}});if(!u0.get("s"))PROF=pc;localStorage.setItem(PROFK,PROF)}
+}catch(e){}
+const PS=PROF?"."+PROF:"";
+function profList(){const out=[];try{const a=JSON.parse(localStorage.getItem("stocDepozit.cfg")||"{}");if(a.url)out.push(["",a.depozit||"Iasi Anderson"]);for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const m=k&&k.match(/^stocDepozit\.cfg\.(.+)$/);if(m){const c=JSON.parse(localStorage.getItem(k)||"{}");if(c.url)out.push([m[1],c.depozit||m[1]])}}}catch(e){}return out}
+const KEY="stocDepozit.v1"+PS;
 /* Structura datelor (gata de mutat intr-un Google Sheet):
    items: { [ean]: {ean, nume, cantitate, locatie, creat, actualizat, demo} }
    log:   [ {data, ean, nume, tip:"adaugare"|"corectie"|"stergere", delta, cantitate_dupa, locatie} ] */
@@ -341,7 +355,7 @@ let db={items:{},log:[]};
 function load(){try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.items)db={items:p.items,log:p.log||[]};}}catch(e){}}
 /* ---------- legatura Google Sheet ----------
    cfg: {url, cod, telefon}; queue: actiuni netrimise [{id,data,ean,tip,cantitate,nume,locatie}] */
-const CFG="stocDepozit.cfg",QK="stocDepozit.queue";
+const CFG="stocDepozit.cfg"+PS,QK="stocDepozit.queue"+PS;
 let cfg={url:"",cod:"",telefon:""},queue=[],syncState="local",syncing=false;
 try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(CFG)||"{}"))}catch(e){}
 try{queue=JSON.parse(localStorage.getItem(QK)||"[]")}catch(e){}
@@ -350,7 +364,7 @@ try{queue=JSON.parse(localStorage.getItem(QK)||"[]")}catch(e){}
   localStorage.setItem(CFG,JSON.stringify(cfg));history.replaceState(null,"",location.pathname)}}catch(e){}})();
 const linked=()=>!!(cfg.url&&cfg.cod);
 /* catalog: {ean:[nume,brand]} din foaia Catalog, pastrat pe telefon */
-const CK="stocDepozit.catalog";let catalog={},catalogAt=0;
+const CK="stocDepozit.catalog"+PS;let catalog={},catalogAt=0;
 try{const c=JSON.parse(localStorage.getItem(CK)||"null");if(c){catalog=c.m||{};catalogAt=c.at||0}}catch(e){}
 function setCatalog(rows){catalog={};(rows||[]).forEach(r=>{if(r[0])catalog[r[0]]=[r[1]||"",r[2]||"",Number(r[3])||0]});catalogAt=Date.now();indexCatalog();try{localStorage.setItem(CK,JSON.stringify({m:catalog,at:catalogAt}))}catch(e){}}
 /* EAN-13 / UPC-A / zerouri pierdute in Sheet: comparam fara zerourile din fata */
@@ -575,7 +589,7 @@ $("manualForm").addEventListener("submit",e=>{e.preventDefault();const v=cleanEa
 $("btnDemo").addEventListener("click",()=>{const d=DEMO[Math.floor(Math.random()*DEMO.length)];resumeAfterSave=false;beep();openSheet(d[0],d[1])});
 
 /* ---------- vanzare (doar Crybelle) ---------- */
-const CARTK="stocDepozit.cart",NOTESK="stocDepozit.notes";
+const CARTK="stocDepozit.cart"+PS,NOTESK="stocDepozit.notes"+PS;
 let cart=[];try{cart=JSON.parse(localStorage.getItem(CARTK)||"[]")}catch(e){}
 function saleOn(){return /crybelle/i.test(cfg.depozit||"")}
 function saveCart(){try{localStorage.setItem(CARTK,JSON.stringify(cart))}catch(e){}}
@@ -746,6 +760,7 @@ function setTitle(){if(typeof saleUi==="function")try{saleUi()}catch(e){}const t
   const c=depColor(cfg.depozit),bar=$("depBar"),sd=$("shDep");
   if(c){bar.textContent=cfg.depozit;bar.style.background=c;bar.classList.add("on");sd.textContent="Salvezi in: "+cfg.depozit;sd.style.background=c;sd.classList.add("on");$("hdrTitle").style.color=c}
   else{bar.classList.remove("on");sd.classList.remove("on");$("hdrTitle").style.color=""}
+  try{const L=profList(),w=$("depSw");w.textContent="";if(L.length>1){L.forEach(([k,n])=>{const b=document.createElement("button");b.type="button";b.textContent=n;if(k===PROF){b.className="cur";b.style.background=depColor(n)||"#37474f"}else b.addEventListener("click",()=>{try{localStorage.setItem(PROFK,k)}catch(e){}location.replace(location.pathname)});w.appendChild(b)});w.classList.add("on")}else w.classList.remove("on")}catch(e){}
   let m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement("meta");m.name="theme-color";document.head.appendChild(m)}m.content=c||"#ffffff"}
 setTitle();
 function cfgNote(){$("cfgNote").textContent=linked()?"Legat. Fiecare salvare ajunge in Sheet; daca nu e internet, asteapta si se trimite automat.":"Fara legatura, datele raman doar pe acest telefon."}
@@ -753,8 +768,13 @@ cfgNote();
 function normUrl(v){v=String(v||"").trim();if(/^[\w-]{30,}$/.test(v))return "https://script.google.com/macros/s/"+v+"/exec";const m=v.match(/macros\/s\/([\w-]{30,})/);if(m)return "https://script.google.com/macros/s/"+m[1]+"/exec";try{const u=new URL(v);if(u.searchParams.get("s"))return "https://script.google.com/macros/s/"+u.searchParams.get("s").replace(/[^\w-]/g,"")+"/exec"}catch(e){}return v}
 document.querySelectorAll(".preset").forEach(b=>b.addEventListener("click",()=>{$("cfgUrl").value="https://script.google.com/macros/s/"+b.dataset.id+"/exec";$("cfgDep").value=b.dataset.dep;if(cfg.url&&!cfg.url.includes(b.dataset.id))$("cfgCod").value="";$("cfgCod").focus();toast("Adresa "+b.dataset.dep+" pusa. Pune codul de acces si Salveaza.")}));
 $("cfgForm").addEventListener("submit",async e=>{e.preventDefault();
-  cfg.url=normUrl($("cfgUrl").value);cfg.cod=$("cfgCod").value.trim();cfg.telefon=$("cfgDev").value.trim();cfg.depozit=$("cfgDep").value.trim();setTitle();
-  if(cfg.url&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cfg.url)){toast("Adresa trebuie sa fie de forma script.google.com/macros/s/.../exec",true);return}
+  const nu=normUrl($("cfgUrl").value),nd=$("cfgDep").value.trim(),np=profOf(nd);
+  if(nu&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(nu)){toast("Adresa trebuie sa fie de forma script.google.com/macros/s/.../exec",true);return}
+  if(np!==PROF&&cfg.url&&nu&&nu!==cfg.url){/* alt depozit: il pun in profilul lui, nu peste cel curent */
+    const nc={url:nu,cod:$("cfgCod").value.trim(),telefon:$("cfgDev").value.trim(),depozit:nd,trimisInitial:true};
+    try{localStorage.setItem("stocDepozit.cfg"+(np?"."+np:""),JSON.stringify(nc));localStorage.setItem(PROFK,np)}catch(err){}
+    location.replace(location.pathname);return}
+  cfg.url=nu;cfg.cod=$("cfgCod").value.trim();cfg.telefon=$("cfgDev").value.trim();cfg.depozit=nd;setTitle();
   try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(err){}
   cfgNote();if(!linked()){syncLabel();return}
   if(!queue.length&&!cfg.trimisInitial){Object.values(db.items).filter(i=>!i.demo).forEach(i=>queue.push({id:uid(),data:i.actualizat,ean:i.ean,tip:"corectie",cantitate:i.cantitate,nume:i.nume,locatie:i.locatie}));cfg.trimisInitial=true;try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(err){}saveQueue()}
