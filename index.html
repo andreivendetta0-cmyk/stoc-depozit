@@ -132,6 +132,15 @@ body{margin:0}
 #qtyForm .stock .n{font-size:1.5rem}
 #qtyForm .btn{padding:11px 14px}
 #qtyForm input{padding:10px}
+.cart-row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:10px 14px;border-top:1px solid var(--line)}
+.cart-row:first-child{border-top:0}
+.cart-row .nm{font-weight:700;line-height:1.25}
+.cart-row .ctl{display:flex;gap:5px;align-items:center;grid-column:1/-1;min-width:0}
+.cart-row .ctl button{min-width:40px;padding:8px 6px;flex:0 0 auto}
+.cart-row .ctl input{width:52px;text-align:center;padding:8px 4px;flex:0 0 auto}
+.cart-row .ctl .pr{width:68px}
+.cart-row .lt{font-weight:700;white-space:nowrap}
+#vSale select{width:100%;font:500 1rem var(--f-ui);padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .acts{display:grid;grid-template-columns:1fr 2fr;gap:10px;position:sticky;bottom:0;background:var(--panel);padding-top:6px}
 </style>
 </head>
@@ -168,7 +177,7 @@ body{margin:0}
       <button class="btn" id="btnTorch" type="button" hidden>Lanterna</button>
     </div>
     <p class="note" id="camInfo"></p>
-    <p class="note" style="font-size:11px;opacity:.55;margin:2px 0 0">Versiune v7 · 4 dec</p>
+    <p class="note" style="font-size:11px;opacity:.55;margin:2px 0 0">Versiune v8 · 4 dec</p>
     <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
     <form class="field" id="manualForm" autocomplete="off">
       <label class="label" for="manualEan">Sau introdu EAN manual</label>
@@ -182,6 +191,27 @@ body{margin:0}
       <span class="label">Ultimele salvari</span>
       <div class="recent list" id="recent"></div>
     </div>
+  </section>
+
+  <!-- VANZARE (doar Crybelle) -->
+  <section class="view" id="vSale" hidden>
+    <div class="card">
+      <h2 style="margin:0">Nota de plata</h2>
+      <p class="note" style="margin:0">Ciorna pentru factura din SmartBill. La "Finalizeaza" stocul scade automat.</p>
+      <div class="grid2">
+        <div class="field"><label class="label" for="saleClient">Client (optional)</label><input type="text" id="saleClient" placeholder="ex. Salon Ana"></div>
+        <div class="field"><label class="label" for="salePlata">Plata (optional)</label><select id="salePlata"><option value="">-</option><option>Cash</option><option>Card</option><option>OP</option></select></div>
+      </div>
+    </div>
+    <label class="btn btn-primary" for="photoIn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>Scaneaza produs in cos</label>
+    <form class="field" id="saleManual" autocomplete="off">
+      <div class="manual"><input id="saleEan" class="mono" inputmode="numeric" pattern="[0-9]*" placeholder="sau EAN manual" maxlength="14"><button class="btn btn-steel" type="submit">Adauga</button></div>
+    </form>
+    <p class="note" id="saleNote"></p>
+    <div class="list" id="cartList"></div>
+    <div class="card" style="flex-direction:row;justify-content:space-between;align-items:center"><span class="label">Total cu TVA</span><b id="cartTotal" style="font-size:1.5rem">0,00 lei</b></div>
+    <div class="acts" style="position:static"><button class="btn" type="button" id="cartClear">Goleste</button><button class="btn btn-primary" type="button" id="cartDone">Finalizeaza nota</button></div>
+    <div class="card" id="notesCard" hidden><span class="label">Note de azi pe acest telefon</span><div id="notesList"></div></div>
   </section>
 
   <!-- LISTA -->
@@ -198,7 +228,7 @@ body{margin:0}
 
   <!-- SETARI -->
   <section class="view" id="vSet" hidden>
-    <p class="note" style="margin:0 0 8px">Versiune aplicatie: <b>v7 · 4 dec</b></p>
+    <p class="note" style="margin:0 0 8px">Versiune aplicatie: <b>v8 · 4 dec</b></p>
     <div class="card">
       <h2>Legatura cu Google Sheet</h2>
       <p class="note" id="cfgNote">Fara legatura, datele raman doar pe acest telefon.</p>
@@ -291,6 +321,7 @@ body{margin:0}
 <nav class="tabs" aria-label="Sectiuni">
   <div class="in">
     <button type="button" data-tab="vScan" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>Scanare</button>
+    <button type="button" data-tab="vSale" id="tabSale" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>Vanzare</button>
     <button type="button" data-tab="vList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Lista</button>
     <button type="button" data-tab="vSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Setari</button>
   </div>
@@ -321,7 +352,7 @@ const linked=()=>!!(cfg.url&&cfg.cod);
 /* catalog: {ean:[nume,brand]} din foaia Catalog, pastrat pe telefon */
 const CK="stocDepozit.catalog";let catalog={},catalogAt=0;
 try{const c=JSON.parse(localStorage.getItem(CK)||"null");if(c){catalog=c.m||{};catalogAt=c.at||0}}catch(e){}
-function setCatalog(rows){catalog={};(rows||[]).forEach(r=>{if(r[0])catalog[r[0]]=[r[1]||"",r[2]||""]});catalogAt=Date.now();indexCatalog();try{localStorage.setItem(CK,JSON.stringify({m:catalog,at:catalogAt}))}catch(e){}}
+function setCatalog(rows){catalog={};(rows||[]).forEach(r=>{if(r[0])catalog[r[0]]=[r[1]||"",r[2]||"",Number(r[3])||0]});catalogAt=Date.now();indexCatalog();try{localStorage.setItem(CK,JSON.stringify({m:catalog,at:catalogAt}))}catch(e){}}
 /* EAN-13 / UPC-A / zerouri pierdute in Sheet: comparam fara zerourile din fata */
 function eanKey(e){return String(e||"").replace(/\D/g,"").replace(/^0+/,"")}
 let catalogZ={};function indexCatalog(){catalogZ={};Object.keys(catalog).forEach(k=>{catalogZ[eanKey(k)]=catalog[k]})}
@@ -340,7 +371,7 @@ function applyServer(list){
   const keepDemo={};Object.values(db.items).forEach(i=>{if(i.demo)keepDemo[i.ean]=i});
   const items={};(list||[]).forEach(p=>{items[p.ean]={ean:p.ean,nume:p.nume,brand:p.brand||"",cantitate:p.cantitate,locatie:p.locatie,creat:p.creat||now(),actualizat:p.actualizat||now(),demo:false}});
   queue.forEach(a=>{const it=items[a.ean];if(a.tip==="stergere"){delete items[a.ean];return}
-    const cur=it?it.cantitate:0;items[a.ean]={ean:a.ean,nume:a.nume||(it&&it.nume)||"",locatie:a.locatie||(it&&it.locatie)||"",creat:it?it.creat:a.data,actualizat:a.data,cantitate:a.tip==="corectie"?a.cantitate:cur+a.cantitate,demo:false}});
+    const cur=it?it.cantitate:0;items[a.ean]={ean:a.ean,nume:a.nume||(it&&it.nume)||"",locatie:a.locatie||(it&&it.locatie)||"",creat:it?it.creat:a.data,actualizat:a.data,cantitate:a.tip==="corectie"?a.cantitate:a.tip==="vanzare"?cur-a.cantitate:cur+a.cantitate,demo:false}});
   Object.keys(keepDemo).forEach(k=>{if(!items[k])items[k]=keepDemo[k]});
   db.items=items;persist();render()}
 async function call(body){
@@ -402,7 +433,7 @@ function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)
 let curTab="vScan";
 function showTab(id){
   curTab=id;
-  ["vScan","vList","vSet"].forEach(v=>$(v).hidden=v!==id);
+  ["vScan","vSale","vList","vSet"].forEach(v=>$(v).hidden=v!==id);if(id==="vSale")renderCart();
   document.querySelectorAll("nav.tabs button").forEach(b=>{if(b.dataset.tab===id)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   if(id!=="vScan")stopCamera();
   render();
@@ -494,7 +525,7 @@ async function loopNative(){
 function onCode(raw){
   const e=cleanEan(raw);if(!e)return;
   const t=Date.now();if(e===lastCode&&t-lastAt<2500)return;lastCode=e;lastAt=t;
-  beep();resumeAfterSave=scanning;stopCamera();openSheet(e);
+  beep();resumeAfterSave=scanning;stopCamera();gotCode(e);
 }
 $("btnTorch").addEventListener("click",toggleTorch);
 $("btnSwitchCam").addEventListener("click",switchCam);
@@ -534,7 +565,7 @@ $("photoIn").addEventListener("change",async ev=>{
     if("BarcodeDetector" in window){try{const bmp=await createImageBitmap(f);const r=await new BarcodeDetector({formats:FORMATS}).detect(bmp);if(r.length)code=r[0].rawValue}catch(e){}}
     if(!code){const img=new Image();img.src=url;await img.decode();
       const vs=photoVariants(img);for(let i=0;i<vs.length&&!code;i++){$("scanNote").textContent="Citesc codul din poza… "+(i+1)+"/"+vs.length;code=await decodeCanvas(vs[i])}}
-    if(code){$("scanNote").textContent="";beep();openSheet(cleanEan(code))}
+    if(code){$("scanNote").textContent="";beep();gotCode(cleanEan(code))}
     else $("scanNote").textContent="Nu am putut citi codul. Mai fa o poza: codul pe mijloc, drept, de la 10-15 cm, atinge-l pe ecran ca sa focalizeze. La coduri foarte mici scrie EAN-ul manual.";
   }finally{URL.revokeObjectURL(url)}
 });
@@ -542,6 +573,58 @@ $("photoIn").addEventListener("change",async ev=>{
 $("video").addEventListener("click",camRefocus);
 $("manualForm").addEventListener("submit",e=>{e.preventDefault();const v=cleanEan($("manualEan").value);if(v.length<6){$("scanNote").textContent="Scrie un EAN de 8 sau 13 cifre.";return}$("manualEan").value="";resumeAfterSave=false;openSheet(v)});
 $("btnDemo").addEventListener("click",()=>{const d=DEMO[Math.floor(Math.random()*DEMO.length)];resumeAfterSave=false;beep();openSheet(d[0],d[1])});
+
+/* ---------- vanzare (doar Crybelle) ---------- */
+const CARTK="stocDepozit.cart",NOTESK="stocDepozit.notes";
+let cart=[];try{cart=JSON.parse(localStorage.getItem(CARTK)||"[]")}catch(e){}
+function saleOn(){return /crybelle/i.test(cfg.depozit||"")}
+function saveCart(){try{localStorage.setItem(CARTK,JSON.stringify(cart))}catch(e){}}
+function lei(n){return (Math.round(n*100)/100).toFixed(2).replace(".",",")+" lei"}
+function gotCode(e){if(curTab==="vSale"&&saleOn())addToCart(e);else openSheet(e)}
+function addToCart(ean){
+  const k=Object.keys(db.items).find(x=>eanKey(x)===eanKey(ean));if(k)ean=k;
+  const c=cart.find(x=>eanKey(x.ean)===eanKey(ean));
+  if(c)c.cantitate++;else{const cat=fromCatalog(ean),it=db.items[ean];cart.push({ean,nume:(cat&&cat[0])||(it&&it.nume)||"Fara nume",brand:(cat&&cat[1])||(it&&it.brand)||"",pret:(cat&&cat[2])||0,cantitate:1})}
+  saveCart();renderCart();toast("In cos: "+(cart.find(x=>eanKey(x.ean)===eanKey(ean)).nume))}
+function renderCart(){
+  const L=$("cartList");L.textContent="";let tot=0;
+  if(!cart.length){const p=document.createElement("div");p.className="note";p.style.padding="14px";p.textContent="Cosul e gol. Scaneaza produsele clientului.";L.append(p)}
+  cart.forEach((c,i)=>{tot+=c.pret*c.cantitate;
+    const r=document.createElement("div");r.className="cart-row";
+    const nm=document.createElement("div");nm.className="nm";nm.textContent=c.nume;
+    const lt=document.createElement("div");lt.className="lt";lt.textContent=lei(c.pret*c.cantitate);
+    const ctl=document.createElement("div");ctl.className="ctl";
+    const mk=(t,f)=>{const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=t;b.addEventListener("click",f);return b};
+    const q=document.createElement("input");q.type="number";q.inputMode="numeric";q.min="1";q.value=c.cantitate;q.addEventListener("change",()=>{c.cantitate=Math.max(1,parseInt(q.value,10)||1);saveCart();renderCart()});
+    const pr=document.createElement("input");pr.type="text";pr.inputMode="decimal";pr.className="pr";pr.value=String(c.pret).replace(".",",");pr.title="Pret cu TVA";pr.addEventListener("change",()=>{c.pret=Math.max(0,parseFloat(pr.value.replace(",","."))||0);saveCart();renderCart()});
+    const lbl=document.createElement("span");lbl.className="note";lbl.textContent="lei";
+    ctl.append(mk("−",()=>{if(c.cantitate>1)c.cantitate--;else cart.splice(i,1);saveCart();renderCart()}),q,mk("+",()=>{c.cantitate++;saveCart();renderCart()}),pr,lbl,mk("✕",()=>{cart.splice(i,1);saveCart();renderCart()}));
+    r.append(nm,lt,ctl);L.append(r)});
+  $("cartTotal").textContent=lei(tot);
+  let notes=[];try{notes=JSON.parse(localStorage.getItem(NOTESK)||"[]")}catch(e){}
+  const today=new Date().toISOString().slice(0,10);notes=notes.filter(n=>n.data.slice(0,10)===today);
+  $("notesCard").hidden=!notes.length;const NL=$("notesList");NL.textContent="";
+  notes.slice().reverse().forEach(n=>{const d=document.createElement("div");d.className="note";d.textContent=n.nr+" · "+new Date(n.data).toLocaleTimeString("ro-RO",{hour:"2-digit",minute:"2-digit"})+(n.client?" · "+n.client:"")+" · "+n.linii+" produse · "+lei(n.total);NL.append(d)});
+}
+$("saleManual").addEventListener("submit",e=>{e.preventDefault();const v=cleanEan($("saleEan").value);if(v.length<6){$("saleNote").textContent="Scrie un EAN de 8 sau 13 cifre.";return}$("saleEan").value="";$("saleNote").textContent="";addToCart(v)});
+$("cartClear").addEventListener("click",()=>{if(!cart.length)return;if(!confirmClear){confirmClear=true;$("cartClear").textContent="Sigur? Apasa iar";setTimeout(()=>{confirmClear=false;$("cartClear").textContent="Goleste"},3000);return}cart=[];saveCart();renderCart();confirmClear=false;$("cartClear").textContent="Goleste"});
+let confirmClear=false;
+$("cartDone").addEventListener("click",()=>{
+  if(!cart.length){toast("Cosul e gol",true);return}
+  if(!linked()){toast("Aplicatia nu e legata de Sheet",true);return}
+  const t=now(),d=new Date(),p=x=>String(x).padStart(2,"0");
+  const nr="N"+String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate())+"-"+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+  const client=$("saleClient").value.trim().slice(0,80),plata=$("salePlata").value;let tot=0;
+  cart.forEach(c=>{tot+=c.pret*c.cantitate;const it=db.items[c.ean],cur=it?it.cantitate:0,after=cur-c.cantitate;
+    db.items[c.ean]={ean:c.ean,nume:(it&&it.nume)||c.nume,brand:(it&&it.brand)||c.brand,cantitate:after,locatie:it?it.locatie:"",creat:it?it.creat:t,actualizat:t,demo:false};
+    db.log.push({data:t,ean:c.ean,nume:c.nume,tip:"vanzare",delta:-c.cantitate,cantitate_dupa:after,locatie:it?it.locatie:""});
+    enqueue({data:t,ean:c.ean,tip:"vanzare",cantitate:c.cantitate,nume:c.nume==="Fara nume"?"":c.nume,brand:c.brand,pret:c.pret,nota:nr,client,plata})});
+  persist();
+  let notes=[];try{notes=JSON.parse(localStorage.getItem(NOTESK)||"[]")}catch(e){}
+  notes.push({nr,data:t,client,linii:cart.length,total:tot});notes=notes.slice(-50);try{localStorage.setItem(NOTESK,JSON.stringify(notes))}catch(e){}
+  cart=[];saveCart();$("saleClient").value="";$("salePlata").value="";renderCart();render();toast("Nota "+nr+" salvata: "+lei(tot))});
+new MutationObserver(()=>{if(curTab==="vSale")$("saleNote").textContent=$("scanNote").textContent}).observe($("scanNote"),{childList:true,characterData:true,subtree:true});
+function saleUi(){const on=saleOn();$("tabSale").hidden=!on;document.querySelector("nav.tabs .in").style.gridTemplateColumns="repeat("+(on?4:3)+",1fr)";if(!on&&curTab==="vSale")showTab("vScan")}
 
 /* ---------- foaie cantitate ---------- */
 let curEan=null,mode="add";
@@ -659,7 +742,7 @@ $("cfgUrl").value=cfg.url;$("cfgCod").value=cfg.cod;$("cfgDev").value=cfg.telefo
 function shTitleUpd(){$("shTitle").textContent=$("shName").value.trim()}
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="shName")shTitleUpd()});
 function depColor(d){d=String(d||"").toLowerCase();if(!d)return "";if(d.includes("crybelle"))return "#c2185b";return ""}
-function setTitle(){const t="Stoc depozit"+(cfg.depozit?" "+cfg.depozit:"");$("hdrTitle").textContent=t;document.title=t;
+function setTitle(){if(typeof saleUi==="function")try{saleUi()}catch(e){}const t="Stoc depozit"+(cfg.depozit?" "+cfg.depozit:"");$("hdrTitle").textContent=t;document.title=t;
   const c=depColor(cfg.depozit),bar=$("depBar"),sd=$("shDep");
   if(c){bar.textContent=cfg.depozit;bar.style.background=c;bar.classList.add("on");sd.textContent="Salvezi in: "+cfg.depozit;sd.style.background=c;sd.classList.add("on");$("hdrTitle").style.color=c}
   else{bar.classList.remove("on");sd.classList.remove("on");$("hdrTitle").style.color=""}
